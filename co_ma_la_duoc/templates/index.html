@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fde8ee">
+  <meta name="color-scheme" content="light">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>Congratulations!</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('co_ma_la_duoc.static', filename='css/style.css') }}">
+</head>
+<body data-puzzle-image="{{ puzzle_image }}">
+  <!-- Nền: gradient + quầng sáng + tia sáng + hạt nhiễu -->
+  <div class="bg" aria-hidden="true">
+    <div class="rays"></div>
+    <div class="orb orb--a" data-depth="-18"></div>
+    <div class="orb orb--b" data-depth="14"></div>
+    <div class="orb orb--c" data-depth="-6"></div>
+    <div class="grain"></div>
+  </div>
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <!-- Canvas phủ toàn khung hình để 80 mảnh puzzle bay tự do vào đúng vị trí thẻ 3D -->
+  <canvas id="puzzle-canvas" class="puzzle-canvas" aria-hidden="true"></canvas>
+
+  <main class="stage" id="stage">
+    <!-- Màn 1: Chúc mừng vượt qua thử thách Puzzle & QR -->
+    <section class="panel panel--main is-active" id="panel-main" aria-labelledby="title">
+      <p class="eyebrow reveal" style="--d:.15s"><span class="eyebrow__dot" aria-hidden="true"></span><span id="eyebrow-text">Có mã là được</span></p>
+
+      <div class="title-wrap">
+        <div class="halo" data-depth="10" aria-hidden="true">
+          <svg viewBox="0 0 400 400">
+            <circle class="halo__ring" cx="200" cy="200" r="196"/>
+            <circle class="halo__ring halo__ring--dash" cx="200" cy="200" r="176"/>
+            <circle class="halo__ring halo__ring--fine" cx="200" cy="200" r="150"/>
+          </svg>
+        </div>
+
+        <svg class="twinkle twinkle--1" data-depth="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C12.9 8.6 15.4 11.1 24 12 15.4 12.9 12.9 15.4 12 24 11.1 15.4 8.6 12.9 0 12 8.6 11.1 11.1 8.6 12 0Z"/></svg>
+        <svg class="twinkle twinkle--2" data-depth="-12" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C12.9 8.6 15.4 11.1 24 12 15.4 12.9 12.9 15.4 12 24 11.1 15.4 8.6 12.9 0 12 8.6 11.1 11.1 8.6 12 0Z"/></svg>
+        <svg class="twinkle twinkle--3" data-depth="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C12.9 8.6 15.4 11.1 24 12 15.4 12.9 12.9 15.4 12 24 11.1 15.4 8.6 12.9 0 12 8.6 11.1 11.1 8.6 12 0Z"/></svg>
+
+        <h1 class="title" id="title" data-depth="5" tabindex="-1">CONGRATULATIONS!</h1>
+      </div>
+
+      <div class="divider" aria-hidden="true">
+        <i></i>
+        <svg viewBox="0 0 24 24"><path d="M12 2 14.2 9.8 22 12 14.2 14.2 12 22 9.8 14.2 2 12 9.8 9.8Z"/></svg>
+        <i></i>
+      </div>
+
+      <p class="message reveal" id="message" style="--d:1.75s">Chúc mừng bạn đã ghép trọn các mảnh <em>puzzle</em> và quét thành công mã <em>QR</em> bí mật!</p>
+
+      <div class="cta-wrap reveal" style="--d:2.1s">
+        <button class="cta" id="btn-continue" type="button">
+          <span class="cta__label" id="continue-label">Tiếp tục</span>
+          <span class="cta__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M5 12h13M13 6.5 18.5 12 13 17.5"/></svg>
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Màn 2: Bạn thật tuyệt vời! -->
+    <section class="panel panel--gift" id="panel-gift" aria-labelledby="gift-title" aria-hidden="true" inert>
+      <div class="gift-art reveal" style="--d:.05s" aria-hidden="true">
+        <svg viewBox="0 0 120 120">
+          <path class="draw" style="--d:.15s" pathLength="1" d="M26 56H94V100A4 4 0 0 1 90 104H30A4 4 0 0 1 26 100Z"/>
+          <path class="draw" style="--d:.3s" pathLength="1" d="M19 40H101A3 3 0 0 1 104 43V53A3 3 0 0 1 101 56H19A3 3 0 0 1 16 53V43A3 3 0 0 1 19 40Z"/>
+          <path class="draw" style="--d:.5s" pathLength="1" d="M60 40V104"/>
+          <path class="draw" style="--d:.65s" pathLength="1" d="M60 40C50 22 31 24 37 35 41 42 54 41 60 40Z"/>
+          <path class="draw" style="--d:.75s" pathLength="1" d="M60 40C70 22 89 24 83 35 79 42 66 41 60 40Z"/>
+          <path class="spark" style="--d:1.2s" d="M98 14C98.5 19 100 20.5 105 21 100 21.5 98.5 23 98 28 97.5 23 96 21.5 91 21 96 20.5 97.5 19 98 14Z"/>
+          <path class="spark" style="--d:1.4s" d="M18 18C18.4 21.6 19.4 22.6 23 23 19.4 23.4 18.4 24.4 18 28 17.6 24.4 16.6 23.4 13 23 16.6 22.6 17.6 21.6 18 18Z"/>
+          <path class="spark" style="--d:1.6s" d="M108 62C108.3 64.7 109.3 65.7 112 66 109.3 66.3 108.3 67.3 108 70 107.7 67.3 106.7 66.3 104 66 106.7 65.7 107.7 64.7 108 62Z"/>
+        </svg>
+      </div>
+      <p class="eyebrow eyebrow--soft reveal" style="--d:.35s" id="gift-eyebrow">Dành riêng cho bạn</p>
+      <h2 class="gift-title reveal" style="--d:.5s" id="gift-title" tabindex="-1">Bạn thật tuyệt vời!</h2>
+      <div class="gift-text" id="gift-text"></div>
+
+      <div class="gift-actions reveal" style="--d:1.05s">
+        <div class="cta-wrap cta-wrap--inline">
+          <button class="cta" id="btn-to-review" type="button">
+            <span class="cta__label" id="gift-continue-label">Tiếp tục</span>
+            <span class="cta__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M5 12h13M13 6.5 18.5 12 13 17.5"/></svg>
+            </span>
+          </button>
+        </div>
+        <button class="back" id="btn-back" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H6M11 6.5 5.5 12 11 17.5"/></svg>
+          <span id="back-label">Xem lại</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Màn 3: Cùng xem lại nhé (80 mảnh ghép + 3D Gallery Card có câu hỏi ở mặt sau) -->
+    <section class="panel panel--review" id="panel-review" aria-labelledby="review-title" aria-hidden="true" inert>
+      <p class="eyebrow eyebrow--soft reveal" style="--d:.08s" id="review-eyebrow">80 mảnh ghép · Một kỷ niệm</p>
+      <h2 class="review-title reveal" style="--d:.2s" id="review-title" tabindex="-1">Cùng xem lại nhé</h2>
+
+      <div class="card-stage" id="card-stage">
+        <div class="card-aura" id="card-aura" aria-hidden="true"></div>
+        <div class="card-shadow" id="card-shadow" aria-hidden="true"></div>
+
+        <div class="pc-scene" id="pc-scene">
+          <div class="pc-card" id="pc-card" role="button" tabindex="0" aria-label="Thẻ kỷ niệm 3D. Kéo để xoay, chạm để lật xem câu hỏi ở mặt sau.">
+            <i class="pc-edge pc-e-t" aria-hidden="true"></i>
+            <i class="pc-edge pc-e-b" aria-hidden="true"></i>
+            <i class="pc-edge pc-e-l" aria-hidden="true"></i>
+            <i class="pc-edge pc-e-r" aria-hidden="true"></i>
+
+            <div class="pc-face pc-front">
+              <img id="pc-front-img" src="{{ puzzle_image }}" alt="Bức ảnh kỷ niệm ghép từ 80 mảnh puzzle" draggable="false" decoding="async">
+              <span class="pc-front-rim" aria-hidden="true"></span>
+              <span class="pc-fx pc-glare" aria-hidden="true"></span>
+              <span class="pc-fx pc-shine" aria-hidden="true"></span>
+            </div>
+
+            <div class="pc-face pc-back">
+              <div class="pc-back-paper">
+                <span class="pc-back-mark" aria-hidden="true">?</span>
+                <span class="pc-back-head" id="card-back-head">✦  Câu hỏi dành cho bạn  ✦</span>
+                <div class="pc-back-body">
+                  <p class="pc-back-question" id="card-question"></p>
+                  <p class="pc-back-sub" id="card-question-sub"></p>
+                </div>
+                <span class="pc-back-foot" aria-hidden="true"><i></i><b>♥</b><i></i></span>
+              </div>
+              <span class="pc-fx pc-glare" aria-hidden="true"></span>
+              <span class="pc-fx pc-shine" aria-hidden="true"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="review-hint" id="review-hint" aria-live="polite"></p>
+
+      <div class="review-actions" id="review-actions">
+        <button class="pill-btn pill-btn--primary" id="btn-flip" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/></svg>
+          <span id="flip-label">Lật xem câu hỏi</span>
+        </button>
+        <button class="pill-btn" id="btn-replay-puzzle" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4.5v4h4"/></svg>
+          <span id="replay-label">Ghép lại</span>
+        </button>
+        <button class="pill-btn pill-btn--ghost" id="btn-back-gift" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H6M11 6.5 5.5 12 11 17.5"/></svg>
+          <span id="review-back-label">Quay lại</span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('co_ma_la_duoc.static', filename='js/config.js') }}"></script>
+  <script src="{{ url_for('co_ma_la_duoc.static', filename='js/main.js') }}"></script>
+</body>
+</html>

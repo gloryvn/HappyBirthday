@@ -1,7 +1,7 @@
 /* Bánh kem: mỗi lần chạm = +1 (chỉ dùng pointerdown), bánh phồng lên khi chạm liên tục, xẹp dần khi dừng */
 const Cake = (() => {
   const wrap = $('#cakeWrap'), cake = $('#cake'), msg = $('#msg'), fin = $('#fin'), hint = $('#hint'), s2 = $('#s2');
-  let n = 0, heat = 0, last = 0, prev = 0, done = false, run = false, holding = false, lastTapAt = 0;
+  let n = 0, heat = 0, last = 0, prev = 0, done = false, run = false, holding = false, lastTapAt = 0, raf = 0;
   (function draw() {
     let d = '';
     [[20, 150, 180, 60], [45, 100, 130, 52], [70, 56, 80, 44]].forEach(([x, y, w, h]) => {
@@ -21,6 +21,8 @@ const Cake = (() => {
     n++; heat = Math.min(1, heat + .05); last = now; hint.classList.add('off');
     cake.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.1,.92)' }, { transform: 'scale(.97,1.04)' }, { transform: 'scale(1)' }], { duration: 260 });
     FX.burst(x, y, 6, Math.random() < .5 ? 'h' : 's', 4); Sound.blip(n);
+    document.dispatchEvent(new CustomEvent('cake:tap', { detail: { n, x, y, total: CONFIG.taps } }));
+    wake();
     if (CONFIG.milestones[n]) {
       say(CONFIG.milestones[n]);
       if (n === 25) FX.confetti(50);
@@ -35,15 +37,26 @@ const Cake = (() => {
     FX.confetti(160); FX.fireworks(2500); Sound.chime(); setTimeout(() => fin.classList.add('show'), 900);
   }
   function loop(t) {
-    if (!run) return; const dt = t - prev; prev = t;
+    if (!run) return;
+    const dt = Math.min(64, t - prev || 16);
+    prev = t;
     // Giữ tay chỉ tránh tụt; khi buông ra quá 250ms bánh xẹp dần
     if (!done) { if (holding) { last = t; } else if (t - last > 250) heat = Math.max(0, heat - dt * .0012); }
     wrap.style.transform = `scale(${1 + heat * .4})`;
-    requestAnimationFrame(loop);
+    // Hết việc thì dừng hẳn rAF để tiết kiệm pin trên điện thoại.
+    if (done || (!holding && heat <= .001)) { if (!done) wrap.style.transform = ''; run = false; return; }
+    raf = requestAnimationFrame(loop);
   }
-  const start = () => { run = true; prev = performance.now(); requestAnimationFrame(loop); };
-  const stop = () => { run = false; };
+  function wake() {
+    if (run || done) return;
+    run = true;
+    prev = performance.now();
+    raf = requestAnimationFrame(loop);
+  }
+  const start = () => { wake(); };
+  const stop = () => { run = false; cancelAnimationFrame(raf); };
   function reset() {
+    document.dispatchEvent(new Event('cake:reset'));
     n = 0; heat = 0; done = false; holding = false; stop(); wrap.style.transform = ''; wrap.className = '';
     s2.classList.remove('done'); fin.classList.remove('show'); hint.classList.remove('off'); msg.classList.remove('on');
   }

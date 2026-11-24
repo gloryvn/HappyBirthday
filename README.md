@@ -1,25 +1,32 @@
-# Birthday Website — Thiệp sinh nhật tương tác
+# Multi-branch Website — Thiệp sinh nhật & Photocard 3D
 
-Website chúc mừng sinh nhật 3 giai đoạn, chạy hoàn toàn trên trình duyệt (HTML/CSS/JS thuần, không cần backend):
+Website được phân nhánh theo đường dẫn (URL Routing) trên cùng một tên miền chính với các trang độc lập:
 
-1. **Màn hình chào** — hộp quà rung nhẹ, nhấn "Open Your Surprise" để mở quà.
-2. **Chiếc bánh kem** — nhấn vào bánh đủ 50 lần (mặc định). Bánh được "bơm căng" khi nhấn liên tục, thu nhỏ khi nghỉ. Đủ lần → nến bùng sáng, pháo giấy, mở khóa trang chúc mừng.
-3. **Trang chúc mừng** — pháo hoa, album kỷ niệm kiểu Polaroid (có Lightbox), bức thư lời chúc, phong bì mở ra lời nhắn đặc biệt, nút Replay.
+| Đường dẫn | Mô tả | Thư mục / File quản lý |
+| --- | --- | --- |
+| `/` (Root URL) | **Trang trắng hoàn toàn** — không hiển thị nội dung, không tiết lộ sự tồn tại của các nhánh con và không tự động chuyển hướng. | `app.py` (`root_blank`) |
+| `/happybirthdaymain` | **Trang chào mừng và chúc mừng sinh nhật** (3 giai đoạn: hộp quà, bánh kem, album kỷ niệm & thư chúc mừng). | `templates/index.html`, `static/` |
+| `/jake` | **Trang Photocard 3D của Jake** — giao diện, hình ảnh (`front`/`back`) và hiệu ứng xoay 3D hoàn toàn độc lập. | `jake/templates/index.html`, `jake/static/` |
+| `/co-ma-la-duoc` | **Trang chúc mừng hoàn thành trò chơi "Tìm mã"** — CONGRATULATIONS!, hạt sáng lấp lánh, pháo giấy pastel, nút "Tiếp tục" mở màn "món quà nhỏ". Sửa chữ tại `co_ma_la_duoc/static/js/config.js`. | `co_ma_la_duoc/` |
 
 ## Chạy website
 
 ```bash
-pip install -r requirements.txt   # chỉ cần Flask
+pip install -r requirements.txt
 python app.py                     # mở http://127.0.0.1:5000
 ```
+
+Các đường dẫn truy cập:
+- Trang chủ (trắng hoàn toàn): `http://127.0.0.1:5000/`
+- Nhánh sinh nhật: `http://127.0.0.1:5000/happybirthdaymain`
+- Nhánh Photocard của Jake: `http://127.0.0.1:5000/jake`
 
 Mở trên điện thoại (cùng mạng Wi-Fi):
 
 ```bash
 python app.py --host 0.0.0.0
+python app.py --host 0.0.0.0 --https   # bật HTTPS tự ký nếu muốn dùng cảm biến xoay trên /jake
 ```
-
-Hoặc mở thẳng file `templates/index.html`? Không — vì file nằm trong `templates/`, cách dễ nhất vẫn là chạy `python app.py`, hoặc dùng Live Server mở trực tiếp cũng được (đường dẫn asset đã viết tương đối).
 
 ## Cá nhân hóa — chỉ sửa 1 file: `static/js/config.js`
 
@@ -41,6 +48,17 @@ Hoặc mở thẳng file `templates/index.html`? Không — vì file nằm trong
 2. Khai báo trong `config.js` → `photos`: `{ src: "static/images/memory-01.jpg", caption: "..." }`.
 
 Ảnh chưa có file sẽ tự hiển thị ô trang trí pastel — website vẫn đẹp khi chưa thay ảnh.
+
+Khi chạy bằng `python app.py`, ảnh được tự resize + nén WebP qua đường dẫn `/img/...?w=...`
+và cache trong `instance/image-cache/`, giúp điện thoại tải nhanh hơn nhiều. Nếu mở trang
+bằng Live Server, website tự quay về dùng ảnh gốc.
+
+## Xem ảnh trên điện thoại
+
+- Ảnh trong lightbox được co vừa đúng vùng nhìn thấy (kể cả tai thỏ / thanh địa chỉ), không bị
+  thanh điều hướng hay nút đóng che lên ảnh.
+- Nút `‹` `›` và bộ đếm nằm dưới ảnh; nút `×` ở góc trên bên phải.
+- Vuốt ngang phần nền để đổi ảnh, kéo trên ảnh để xoay 3D, chạm để lật mặt sau.
 
 ## Nhạc nền
 

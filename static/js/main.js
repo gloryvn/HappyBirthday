@@ -1,30 +1,7 @@
 /* Điều phối 3 giai đoạn: chào mừng -> bánh kem -> trang chúc mừng */
 const w = ms => new Promise(r => setTimeout(r, ms));
-const Sound = {
-  on: true, ctx: null, music: null, available: false,
-  init() {
-    try {
-      this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
-      if (CONFIG.music && !this.music) {
-        this.music = new Audio(CONFIG.music);
-        this.music.loop = true; this.music.volume = .35;
-        this.music.addEventListener('canplaythrough', () => this.available = true, { once: true });
-        this.music.addEventListener('error', () => this.available = false, { once: true });
-        this.music.play().catch(() => {});
-      }
-    } catch (e) {}
-  },
-  blip(n) { if (!this.on || !this.ctx) return; const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = this.ctx.currentTime;
-    o.frequency.value = [523, 587, 659, 784, 880][n % 5]; o.connect(g); g.connect(this.ctx.destination);
-    g.gain.setValueAtTime(.07, t); g.gain.exponentialRampToValueAtTime(.001, t + .18); o.start(t); o.stop(t + .2); },
-  chime() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => this.blipNote(f), i * 120)); },
-  blipNote(f) { if (!this.on || !this.ctx) return; const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = this.ctx.currentTime;
-    o.frequency.value = f; o.connect(g); g.connect(this.ctx.destination);
-    g.gain.setValueAtTime(.09, t); g.gain.exponentialRampToValueAtTime(.001, t + .45); o.start(t); o.stop(t + .5); },
-  toggle() { this.on = !this.on; $('#snd').textContent = this.on ? '🔊' : '🔇'; this.music && (this.on ? this.music.play().catch(() => {}) : this.music.pause()); }
-};
 const go = id => document.querySelectorAll('.stage').forEach(s => s.classList.toggle('on', s.id === id));
-let fired = false;
+let fired = false, galleryBuilt = false;
 
 function setup() {
   Object.entries(CONFIG.colors).forEach(([k, v]) => document.documentElement.style.setProperty('--' + k, v));
@@ -44,8 +21,9 @@ function setup() {
   $('#final h2').textContent = CONFIG.finalTitle;
   $('#final > p').textContent = CONFIG.finalSub;
   $('#replay').textContent = CONFIG.replayLabel;
-  document.querySelectorAll('.fls').forEach(e => FX.floaters(e, 14));
-  Gallery.build(); FX.reveal($('#s3'));
+  const floaters = matchMedia('(max-width:760px)').matches ? 8 : 14;
+  document.querySelectorAll('.fls').forEach(e => FX.floaters(e, floaters));
+  FX.reveal($('#s3'));
 }
 
 async function intro() {
@@ -65,7 +43,9 @@ $('#openBtn').onclick = async () => {
   await w(1500); go('s2'); Cake.start();
 };
 $('#revealBtn').onclick = () => {
-  Cake.stop(); go('s3'); $('#s3').scrollTop = 0; FX.confetti(120); FX.fireworks(3500); Sound.chime();
+  Cake.stop(); go('s3'); $('#s3').scrollTop = 0;
+  if (!galleryBuilt) { Gallery.build(); FX.reveal($('#s3')); galleryBuilt = true; }
+  FX.confetti(120); FX.fireworks(3500); Sound.chime();
   w(900).then(() => FX.type($('#heroT'), 'Happy Birthday, ' + CONFIG.name + '!', 70));
 };
 $('#scrollBtn').onclick = () => $('#gal').scrollIntoView({ behavior: 'smooth' });
@@ -76,7 +56,7 @@ $('#env').onclick = function () {
 };
 new IntersectionObserver(([e]) => { if (e.isIntersecting && !fired) { fired = true; FX.fireworks(3000); } }, { root: $('#s3'), threshold: .5 }).observe($('#final'));
 $('#replay').onclick = () => {
-  FX.clear(); fired = false; Cake.reset(); $('#env').classList.remove('open'); $('#heroT').textContent = '';
+  Gallery.close(); FX.clear(); fired = false; Cake.reset(); $('#env').classList.remove('open'); $('#heroT').textContent = '';
   document.querySelectorAll('.rv.in').forEach(e => e.classList.remove('in'));
   go('s1'); setTimeout(() => $('#s3').scrollTop = 0, 1000); intro();
 };

@@ -1,13 +1,19 @@
 /* Hiệu ứng: hạt (confetti, tim, sao, pháo hoa) trên canvas, gõ chữ, trái tim bay, reveal khi cuộn */
 const $ = s => document.querySelector(s);
 const FX = (() => {
-  const cv = $('#fx'), c = cv.getContext('2d'), D = Math.min(devicePixelRatio || 1, 2);
+  const cv = $('#fx'), c = cv.getContext('2d');
+  const D = Math.min(devicePixelRatio || 1, innerWidth < 760 ? 1.5 : 2);
   let W, H, P = [], run = false, last = 0, fw = null;
   const R = (a, b) => a + Math.random() * (b - a);
   const col = () => [CONFIG.colors.pink, CONFIG.colors.cherry, CONFIG.colors.gold, '#fff', '#ff8fab'][Math.random() * 5 | 0];
-  const rs = () => { W = innerWidth; H = innerHeight; cv.width = W * D; cv.height = H * D; c.setTransform(D, 0, 0, D, 0, 0); };
+  const rs = () => {
+    const w = innerWidth, h = innerHeight;
+    if (w === W && h === H) return;
+    W = w; H = h; cv.width = W * D; cv.height = H * D;
+    c.setTransform(D, 0, 0, D, 0, 0);
+  };
   addEventListener('resize', rs); rs();
-  function add(p) { if (P.length > 380) return; P.push(p); if (!run) { run = true; last = performance.now(); requestAnimationFrame(tick); } }
+  function add(p) { if (P.length > (W < 760 ? 260 : 380)) return; P.push(p); if (!run) { run = true; last = performance.now(); requestAnimationFrame(tick); } }
   function tick(t) {
     const dt = Math.min((t - last) / 16.7, 3); last = t; c.clearRect(0, 0, W, H);
     P = P.filter(p => {
@@ -15,7 +21,7 @@ const FX = (() => {
       p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
       c.save(); c.globalAlpha = Math.min(1, p.l / 20); c.translate(p.x, p.y); c.rotate(p.r); c.fillStyle = p.c;
       if (p.k === 'h' || p.k === 's') { c.font = p.s * 2 + 'px serif'; c.textAlign = 'center'; c.fillText(p.k === 'h' ? '♥' : '✦', 0, 0); }
-      else if (p.k === 'd') { c.beginPath(); c.arc(0, 0, p.s / 3, 0, 6.3); c.fill(); }
+      else if (p.k === 'd') { c.globalCompositeOperation = 'lighter'; c.beginPath(); c.arc(0, 0, p.s / 3, 0, 6.3); c.fill(); c.globalAlpha *= .3; c.beginPath(); c.arc(0, 0, p.s, 0, 6.3); c.fill(); }
       else c.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * .6);
       c.restore(); return true;
     });
