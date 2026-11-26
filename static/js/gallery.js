@@ -11,12 +11,52 @@ const Gallery = (() => {
   };
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const wrapDev = a => ((((a + 90) % 180) + 180) % 180) - 90;
+  const smooth3 = x => x * x * (3 - 2 * x);
   const RAD = Math.PI / 180;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const HINT_DELAY = .35;
+  const HINT_CYCLE = 5.4;
+  const HINT_KEYS = [
+    [0, 0, 0],
+    [1.0, 34, 3.2],
+    [2.2, -24, -2.2],
+    [3.05, 0, 0],
+    [HINT_CYCLE, 0, 0]
+  ];
 
-  const st = { yaw: 0, pitch: 0, vy: 0, vp: 0, tx: 0, ty: 0, px: 0, py: 0, hover: false, dragging: false, goal: null, idle: 1, w: 0, h: 0, ratio: .778, ph: 0 };
+  const st = {
+    yaw: 0, pitch: 0, vy: 0, vp: 0, tx: 0, ty: 0, px: 0, py: 0,
+    hover: false, dragging: false, goal: null, idle: 1, w: 0, h: 0, ratio: .778, ph: 0,
+    hintOn: false, hintT: 0, hy: 0, hp: 0
+  };
   let wrap = null, scene = null, card = null;
   let on = false, raf = 0, last = 0, current = null, loadToken = 0;
+
+  function evalHint(t) {
+    if (t <= HINT_DELAY) return [0, 0];
+    const elapsed = t - HINT_DELAY;
+    const amp = elapsed < HINT_CYCLE ? 1 : .82;
+    const tau = elapsed % HINT_CYCLE;
+    for (let i = 1; i < HINT_KEYS.length; i++) {
+      const a = HINT_KEYS[i - 1], b = HINT_KEYS[i];
+      if (tau <= b[0]) {
+        const u = b[0] > a[0] ? smooth3((tau - a[0]) / (b[0] - a[0])) : 1;
+        return [
+          (a[1] + (b[1] - a[1]) * u) * amp,
+          (a[2] + (b[2] - a[2]) * u) * amp
+        ];
+      }
+    }
+    return [0, 0];
+  }
+
+  function stopHint() {
+    if (!st.hintOn) return;
+    st.yaw += st.hy;
+    st.pitch += st.hp;
+    st.hy = st.hp = 0;
+    st.hintOn = false;
+  }
 
   /* ----- URL ảnh tối ưu + fallback ảnh gốc ----- */
   const optimized = (src, width) =>
@@ -182,7 +222,11 @@ const Gallery = (() => {
     setPhoto(back, p.back || BACK, 800, 'min(86vw, 640px)');
     if (front.complete && front.naturalWidth) applyRatio(front.naturalWidth / front.naturalHeight);
 
-    Object.assign(st, { yaw: 0, pitch: 0, vy: 0, vp: 0, tx: 0, ty: 0, px: 0, py: 0, hover: false, dragging: false, goal: null, idle: 1, ph: Math.random() * Math.PI * 2 });
+    Object.assign(st, {
+      yaw: 0, pitch: 0, vy: 0, vp: 0, tx: 0, ty: 0, px: 0, py: 0,
+      hover: false, dragging: false, goal: null, idle: 1, ph: Math.random() * Math.PI * 2,
+      hintOn: !reduceMotion, hintT: 0, hy: 0, hp: 0
+    });
     on = true;
     lb.classList.add('on');
     document.body.classList.add('lb-open');
@@ -201,8 +245,8 @@ const Gallery = (() => {
     document.dispatchEvent(new Event('gallery:close'));
   }
 
-  function flip() { st.vy = st.vp = 0; st.goal = { yaw: (Math.round(st.yaw / 180) + 1) * 180, pitch: Math.round(st.pitch / 360) * 360 }; }
-  function reset() { st.vy = st.vp = 0; st.goal = { yaw: Math.round(st.yaw / 360) * 360, pitch: Math.round(st.pitch / 360) * 360 }; }
+  function flip() { stopHint(); st.vy = st.vp = 0; st.goal = { yaw: (Math.round(st.yaw / 180) + 1) * 180, pitch: Math.round(st.pitch / 360) * 360 }; }
+  function reset() { stopHint(); st.vy = st.vp = 0; st.goal = { yaw: Math.round(st.yaw / 360) * 360, pitch: Math.round(st.pitch / 360) * 360 }; }
 
   function bind() {
     let drag = null, lastTap = 0, tapTimer = 0;
@@ -212,6 +256,7 @@ const Gallery = (() => {
     scene.addEventListener('pointerdown', e => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (drag) return;
+      stopHint();
       drag = { id: e.pointerId, lx: e.clientX, ly: e.clientY, lt: performance.now(), sx: e.clientX, sy: e.clientY, moved: false };
       st.dragging = true; st.goal = null; st.vy = st.vp = 0;
       try { scene.setPointerCapture(e.pointerId); } catch (_) {}
@@ -270,6 +315,13 @@ const Gallery = (() => {
       if (Math.abs(st.vp) < 1) st.vp = 0;
     }
 
+    if (st.hintOn && !st.dragging && !st.goal) {
+      st.hintT += dt;
+      const [hy, hp] = evalHint(st.hintT);
+      st.hy = hy;
+      st.hp = hp;
+    }
+
     let tx = 0, ty = 0;
     if (!st.dragging && st.hover) { tx = -st.py * C.hoverTilt; ty = st.px * C.hoverTilt; }
     const k = 1 - Math.exp(-C.tiltRate * dt);
@@ -288,8 +340,8 @@ const Gallery = (() => {
     const fy = Math.sin(t * 1.1 + st.ph) * C.floatAmp * w * amp;
     const frx = Math.sin(t * .8 + st.ph) * 1.6 * amp;
     const fry = Math.cos(t * .65 + st.ph) * 2.2 * amp;
-    const rx = st.pitch + st.tx + frx;
-    const ry = st.yaw + st.ty + fry;
+    const rx = st.pitch + st.hp + st.tx + frx;
+    const ry = st.yaw + st.hy + st.ty + fry;
     card.style.transform = `translate3d(0,${fy.toFixed(2)}px,0) rotateX(${rx.toFixed(3)}deg) rotateY(${ry.toFixed(3)}deg)`;
 
     const devX = wrapDev(rx), devY = wrapDev(ry);

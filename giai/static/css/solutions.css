@@ -1,0 +1,426 @@
+/* ==========================================================================
+   GIẢI — Hiệu ứng lời giải hiển thị trực tiếp trên trang sách (solutions.css)
+   Mực nâu cổ điển · Ánh nhũ vàng đồng · Tự căn tỷ lệ theo var(--pw)
+   ========================================================================== */
+
+/* Ẩn mượt phần văn bản đề bài khi trang sách hóa thành bản giải mã */
+.pg.is-solving .pg-body {
+  opacity: 0 !important;
+  filter: blur(4px);
+  pointer-events: none;
+  transition: opacity 0.55s ease, filter 0.55s ease;
+}
+
+.pg.is-solving .pg-head,
+.pg.is-solving .pg-foot {
+  opacity: 0.65;
+  transition: opacity 0.6s ease;
+}
+
+/* Lớp lời giải nằm đúng bên trong lòng trang giấy (giữa header và số trang) */
+.sol-layer {
+  position: absolute;
+  left: calc(var(--pw) * 0.064);
+  right: calc(var(--pw) * 0.064);
+  top: calc(var(--pw) * 0.118);
+  bottom: calc(var(--pw) * 0.122);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  color: #241910;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* ==========================================================================
+   CHƯƠNG 1: 1. NGÀY SINH NHẬT — HAPPY BIRTHDAY TO YOU -> 1512
+   ========================================================================== */
+
+.sol-ch1 {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--pw) * 0.012);
+}
+
+/* Đầu mục lời giải + công thức quy ước */
+.sol-banner {
+  text-align: center;
+  opacity: 0;
+  transform: translateY(5px);
+  transition: opacity 0.55s ease, transform 0.55s ease;
+}
+
+.sol-banner.is-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.sol-banner__eyebrow {
+  margin: 0;
+  font-family: "Be Vietnam Pro", sans-serif;
+  font-size: calc(var(--pw) * 0.0225);
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #8f6226;
+}
+
+.sol-banner__rule {
+  margin: calc(var(--pw) * 0.008) 0 0;
+  font-family: "Lora", serif;
+  font-style: italic;
+  font-size: calc(var(--pw) * 0.0245);
+  color: #6b5239;
+}
+
+.sol-banner__rule b {
+  font-style: normal;
+  color: #3f2812;
+}
+
+/* 3 hàng chữ cái lớn HAPPY / BIRTHDAY / TO YOU cùng số quy ước bên dưới */
+.sol-phrase {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--pw) * 0.018);
+  padding: calc(var(--pw) * 0.014) 0;
+}
+
+.sol-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: calc(var(--pw) * 0.012);
+  width: 100%;
+}
+
+.sol-row--gap {
+  gap: calc(var(--pw) * 0.014);
+}
+
+.sol-spacer {
+  width: calc(var(--pw) * 0.055);
+  flex-shrink: 0;
+}
+
+.sol-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: calc(var(--pw) * 0.09);
+  padding: calc(var(--pw) * 0.006) calc(var(--pw) * 0.004);
+  border-radius: 5px;
+  transition: background 0.26s ease, transform 0.26s ease;
+}
+
+.sol-tile.is-lit {
+  background: rgba(208, 150, 58, 0.22);
+  transform: translateY(-2px);
+}
+
+.sol-tile.is-summing {
+  background: rgba(214, 154, 52, 0.34);
+  transform: translateY(-3px) scale(1.06);
+}
+
+.sol-letter {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: calc(var(--pw) * 0.064);
+  font-weight: 700;
+  line-height: 0.94;
+  color: #21150b;
+  opacity: 0;
+  transform: translateY(7px) scale(0.9);
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s ease;
+}
+
+.sol-tile.is-char .sol-letter {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.sol-tile.is-lit .sol-letter,
+.sol-tile.is-summing .sol-letter {
+  color: #9e6514;
+}
+
+.sol-val {
+  margin-top: calc(var(--pw) * 0.006);
+  font-family: "Courier Prime", monospace;
+  font-size: calc(var(--pw) * 0.0275);
+  font-weight: 700;
+  line-height: 1;
+  color: #8c5a18;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.3s ease, transform 0.3s ease, color 0.22s ease;
+}
+
+.sol-tile.is-val .sol-val {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.sol-tile.is-summing .sol-val {
+  color: #6b3f04;
+}
+
+/* Đường phân cách mảnh vẽ ngang qua mặt giấy */
+.sol-divider {
+  width: 0%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(146, 102, 42, 0.55) 20%, rgba(146, 102, 42, 0.55) 80%, transparent);
+  transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sol-divider.is-in {
+  width: 92%;
+}
+
+/* Khối tính tổng & tách 2 chữ số cuối (4384 -> 84) */
+.sol-sum-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--pw) * 0.008);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+.sol-sum-wrap.is-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.sol-sum-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: calc(var(--pw) * 0.02);
+  font-family: "Lora", serif;
+  font-size: calc(var(--pw) * 0.03);
+  color: #4f3a25;
+}
+
+.sol-sum-num {
+  font-family: "Cormorant Garamond", serif;
+  font-size: calc(var(--pw) * 0.072);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  color: #2b1a0c;
+  font-variant-numeric: lining-nums tabular-nums;
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.sol-d-head,
+.sol-d-tail {
+  display: inline-block;
+  transition: opacity 0.65s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), color 0.5s ease, background 0.5s ease, padding 0.5s ease;
+}
+
+.sol-sum-num.is-split .sol-d-head {
+  opacity: 0.22;
+  text-decoration: line-through;
+  text-decoration-color: rgba(120, 74, 30, 0.65);
+  transform: scale(0.86);
+}
+
+.sol-sum-num.is-split .sol-d-tail {
+  color: #8f5306;
+  background: rgba(220, 166, 72, 0.24);
+  border: 1px solid rgba(168, 114, 34, 0.45);
+  border-radius: 6px;
+  padding: 0 calc(var(--pw) * 0.016);
+  margin-left: calc(var(--pw) * 0.008);
+  transform: scale(1.08);
+}
+
+.sol-subnote {
+  margin: 0;
+  font-family: "Lora", serif;
+  font-style: italic;
+  font-size: calc(var(--pw) * 0.0245);
+  color: #7c582b;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+.sol-subnote.is-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Các bước công thức theo ngày sinh 15/12/2009 */
+.sol-steps {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--pw) * 0.014);
+}
+
+.sol-bday-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--pw) * 0.014);
+  padding: calc(var(--pw) * 0.008) calc(var(--pw) * 0.032);
+  border-radius: 999px;
+  border: 1px solid rgba(154, 108, 44, 0.35);
+  background: rgba(214, 168, 92, 0.14);
+  font-family: "Be Vietnam Pro", sans-serif;
+  font-size: calc(var(--pw) * 0.024);
+  color: #5c3e1b;
+  opacity: 0;
+  transform: translateY(5px);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+.sol-bday-pill.is-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.sol-bday-pill strong {
+  font-weight: 600;
+  color: #2b1a0c;
+}
+
+.sol-eq-card {
+  width: 100%;
+  padding: calc(var(--pw) * 0.016) calc(var(--pw) * 0.022);
+  border-radius: 8px;
+  background: rgba(164, 120, 58, 0.08);
+  border: 1px solid rgba(154, 108, 44, 0.22);
+  text-align: center;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+.sol-eq-card.is-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.sol-eq-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: calc(var(--pw) * 0.012);
+  font-family: "Lora", serif;
+  font-size: calc(var(--pw) * 0.0285);
+  color: #2a1c10;
+  line-height: 1.3;
+}
+
+.sol-eq-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.92em;
+  line-height: 1.15;
+}
+
+.sol-eq-frac .n {
+  padding: 0 5px 2px;
+  border-bottom: 1px solid #4a331d;
+}
+
+.sol-eq-frac .d {
+  padding: 2px 5px 0;
+}
+
+.sol-part {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--pw) * 0.01);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+.sol-part.is-in {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.sol-hi {
+  font-weight: 700;
+  color: #8f5306;
+}
+
+.sol-dim {
+  opacity: 0.34;
+}
+
+.sol-month-digit {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(220, 166, 72, 0.28);
+  color: #8a4e05;
+  font-weight: 700;
+}
+
+/* Khung đáp án cuối cùng: 1512 */
+.sol-final {
+  width: 92%;
+  padding: calc(var(--pw) * 0.015) calc(var(--pw) * 0.028);
+  border-radius: 10px;
+  border: 1.5px solid rgba(176, 120, 36, 0.56);
+  background: linear-gradient(160deg, rgba(235, 194, 112, 0.22), rgba(196, 142, 58, 0.1));
+  box-shadow:
+    0 6px 20px rgba(130, 82, 20, 0.14),
+    inset 0 0 18px rgba(255, 232, 174, 0.35);
+  text-align: center;
+  opacity: 0;
+  transform: scale(0.92) translateY(6px);
+  transition: opacity 0.65s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sol-final.is-in {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+.sol-final__label {
+  margin: 0;
+  font-family: "Be Vietnam Pro", sans-serif;
+  font-size: calc(var(--pw) * 0.022);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #7d521b;
+}
+
+.sol-final__code {
+  margin: calc(var(--pw) * 0.002) 0 0;
+  font-family: "Cormorant Garamond", serif;
+  font-size: calc(var(--pw) * 0.094);
+  font-weight: 700;
+  line-height: 0.96;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  color: #7a4504;
+  text-shadow: 0 2px 14px rgba(212, 152, 54, 0.32);
+}
+
+.sol-final__note {
+  margin: calc(var(--pw) * 0.006) 0 0;
+  font-family: "Lora", serif;
+  font-style: italic;
+  font-size: calc(var(--pw) * 0.0235);
+  color: #6b4c28;
+}

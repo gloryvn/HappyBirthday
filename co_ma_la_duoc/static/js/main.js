@@ -1,15 +1,20 @@
 /* ==========================================================================
-   /co-ma-la-duoc — hiệu ứng 3 màn hình:
-   1. Màn chúc mừng: chữ hiện từng ký tự, vòng sáng, pháo giấy pastel
-   2. Màn "Bạn thật tuyệt vời!": hộp quà nét vẽ + nút "Tiếp tục"
-   3. Màn "Cùng xem lại nhé":
-      - 80 mảnh puzzle (10×8) cắt khớp răng cưa bay ghép thành lego-picture.webp
-      - Handoff mượt sang 3D Gallery Card xoay 360° & chạm lật xem câu hỏi mặt sau
+   /co-ma-la-duoc — Điều phối 4 màn hình & hiệu ứng thị giác + thính giác:
+   1. Màn chào mừng: CONGRATULATIONS! + lời chào + pháo giấy pastel
+   2. Màn "Bạn thật tuyệt vời!": hộp quà nét vẽ + lời dẫn kết nối mảnh ghép
+   3. Màn "Cùng xem lại nhé": 80 mảnh puzzle ghép thành lego-picture.webp + 3D Card
+   4. Màn "Chúc mừng sinh nhật": vẽ chiếc bánh kem nghệ thuật & gõ lời chúc đồng thời
    ========================================================================== */
 (() => {
   "use strict";
 
   const C = window.CMLD_CONFIG || {};
+  const S = window.CMLDSound || {
+    unlock() {}, toggle() {}, hover() {}, click() {}, transition() {},
+    sketch() {}, pieceSnap() {}, puzzleComplete() {}, flip() {},
+    dragShimmer() {}, candleLight() {}, typeKey() {}, birthdayMelody() {},
+  };
+
   const $ = (s) => document.querySelector(s);
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -24,14 +29,18 @@
 
   const el = {
     stage: $("#stage"),
+    btnSound: $("#btn-sound"),
     main: $("#panel-main"),
     gift: $("#panel-gift"),
     review: $("#panel-review"),
+    birthday: $("#panel-birthday"),
+
     title: $("#title"),
     eyebrow: $("#eyebrow-text"),
     message: $("#message"),
     cont: $("#btn-continue"),
     contLabel: $("#continue-label"),
+
     giftEyebrow: $("#gift-eyebrow"),
     giftTitle: $("#gift-title"),
     giftText: $("#gift-text"),
@@ -39,6 +48,7 @@
     giftContLabel: $("#gift-continue-label"),
     back: $("#btn-back"),
     backLabel: $("#back-label"),
+
     reviewEyebrow: $("#review-eyebrow"),
     reviewTitle: $("#review-title"),
     cardStage: $("#card-stage"),
@@ -54,17 +64,35 @@
     reviewActions: $("#review-actions"),
     btnFlip: $("#btn-flip"),
     flipLabel: $("#flip-label"),
+    btnToBirthday: $("#btn-to-birthday"),
+    reviewContLabel: $("#review-continue-label"),
     btnReplayPuzzle: $("#btn-replay-puzzle"),
     replayLabel: $("#replay-label"),
     btnBackGift: $("#btn-back-gift"),
     reviewBackLabel: $("#review-back-label"),
     puzzleCanvas: $("#puzzle-canvas"),
+
+    birthdayEyebrow: $("#birthday-eyebrow"),
+    birthdayTitle: $("#birthday-title"),
+    cakeArt: $("#cake-art"),
+    wishCard: $("#wish-card"),
+    bdLine0: $("#bd-line-0"),
+    bdSep: $("#bd-sep"),
+    bdLine1: $("#bd-line-1"),
+    birthdayActions: $("#birthday-actions"),
+    btnReplayBirthday: $("#btn-replay-birthday"),
+    bdReplayLabel: $("#bd-replay-label"),
+    btnBackReview: $("#btn-back-review"),
+    bdBackLabel: $("#bd-back-label"),
+    btnRestartAll: $("#btn-restart-all"),
+    bdRestartLabel: $("#bd-restart-label"),
   };
 
   /* ------------------------------------------------------------------------
      Nội dung từ config.js
      ---------------------------------------------------------------------- */
   const reviewCfg = C.review || {};
+  const birthdayCfg = C.birthday || {};
   const puzzleImageUrl = (reviewCfg.image || "").trim() || document.body.dataset.puzzleImage || "";
 
   function applyContent() {
@@ -94,11 +122,18 @@
     if (reviewCfg.cardQuestion) el.cardQuestion.textContent = reviewCfg.cardQuestion;
     el.cardQuestionSub.textContent = reviewCfg.cardQuestionSub || "";
     if (reviewCfg.flipToBackLabel) el.flipLabel.textContent = reviewCfg.flipToBackLabel;
+    if (reviewCfg.continueLabel) el.reviewContLabel.textContent = reviewCfg.continueLabel;
     if (reviewCfg.replayLabel) el.replayLabel.textContent = reviewCfg.replayLabel;
     if (reviewCfg.backLabel) el.reviewBackLabel.textContent = reviewCfg.backLabel;
     if (puzzleImageUrl && el.pcFrontImg.getAttribute("src") !== puzzleImageUrl) {
       el.pcFrontImg.src = puzzleImageUrl;
     }
+
+    if (birthdayCfg.eyebrow) el.birthdayEyebrow.textContent = birthdayCfg.eyebrow;
+    if (birthdayCfg.title) el.birthdayTitle.textContent = birthdayCfg.title;
+    if (birthdayCfg.replayLabel) el.bdReplayLabel.textContent = birthdayCfg.replayLabel;
+    if (birthdayCfg.backLabel) el.bdBackLabel.textContent = birthdayCfg.backLabel;
+    if (birthdayCfg.restartLabel) el.bdRestartLabel.textContent = birthdayCfg.restartLabel;
 
     buildTitle(C.title || el.title.textContent.trim());
   }
@@ -372,7 +407,7 @@
   })();
 
   /* ------------------------------------------------------------------------
-     Hiệu ứng 80 mảnh puzzle (10×8) ghép thành lego-picture.webp
+     Màn 3: Hiệu ứng 80 mảnh puzzle (10×8) ghép thành lego-picture.webp
      ---------------------------------------------------------------------- */
   const PuzzleShow = (() => {
     const cv = el.puzzleCanvas;
@@ -397,7 +432,6 @@
     let onDone = null;
     let runToken = 0;
 
-    // Đường biên răng cưa đối xứng tuyệt đối để 80 mảnh khớp khít 0px
     function makeEdges(rows, cols) {
       const vEdges = Array.from({ length: rows }, () => Array(cols + 1).fill(0));
       const hEdges = Array.from({ length: rows + 1 }, () => Array(cols).fill(0));
@@ -485,7 +519,6 @@
         return { sprites: cachedSprites, full: fullCanvas };
       }
 
-      // Vẽ toàn bộ ảnh khớp object-fit: cover + bo góc giống hệt thẻ 3D
       const full = document.createElement("canvas");
       full.width = Math.max(1, Math.round(rectW * DPR));
       full.height = Math.max(1, Math.round(rectH * DPR));
@@ -509,7 +542,6 @@
       fg.drawImage(img, sx, sy, sw, sh, 0, 0, rectW, rectH);
       fg.restore();
 
-      // Cắt thành 80 mảnh puzzle (10×8) có tai lồi/lõm thật + viền ánh sáng nổi khối
       const cellW = rectW / COLS;
       const cellH = rectH / ROWS;
       const depth = Math.min(cellW, cellH) * 0.23;
@@ -536,7 +568,6 @@
           const gx = c * cellW;
           const gy = r * cellH;
 
-          // Cắt theo cả hình mảnh puzzle lẫn bo góc ngoài của thẻ
           pg.save();
           roundRectPath(pg, pad - gx, pad - gy, rectW, rectH, radius);
           pg.clip();
@@ -544,14 +575,12 @@
           pg.clip();
           pg.drawImage(full, 0, 0, full.width, full.height, pad - gx, pad - gy, rectW, rectH);
 
-          // Viền ánh sáng nhẹ tạo độ nổi cho từng mảnh ghép
           tracePiece(pg, pad, pad, cellW, cellH, signs, depth);
           pg.lineWidth = 1.15;
           pg.strokeStyle = "rgba(255, 250, 246, 0.52)";
           pg.stroke();
           pg.restore();
 
-          // Đường mảnh mờ định hình mảnh khi bay
           pg.save();
           roundRectPath(pg, pad - gx, pad - gy, rectW, rectH, radius);
           pg.clip();
@@ -647,20 +676,17 @@
         const dist = Math.hypot(nx, ny);
         const angle = Math.atan2(ny, nx);
 
-        // Ghép từ viền ngoài xoáy nhẹ vào trung tâm (khoảnh khắc cao trào ở giữa ảnh)
         const radialOrder = 1 - dist / maxDist;
         const spiralBias = ((angle + Math.PI) / TAU) * 0.14;
         const delay = 0.12 + radialOrder * 1.68 + spiralBias + rand(-0.08, 0.12);
         const dur = rand(0.92, 1.18);
         if (delay + dur > maxEnd) maxEnd = delay + dur;
 
-        // Vị trí khởi đầu phân tán mềm mại xung quanh khung hình
         const orbitAngle = angle + rand(-0.65, 0.65);
         const orbitR = rand(0.65, 1.18);
         const startX = cx + Math.cos(orbitAngle) * spreadX * orbitR;
         const startY = cy + Math.sin(orbitAngle) * spreadY * orbitR;
 
-        // Điểm uốn tạo đường bay cong dịu dàng
         const targetCx = rect.left + sp.localX + sp.cellW / 2;
         const targetCy = rect.top + sp.localY + sp.cellH / 2;
         const midX = (startX + targetCx) * 0.5;
@@ -740,7 +766,6 @@
       elapsed = Math.max(0, (now - startAt) / 1000);
       ctx.clearRect(0, 0, W, H);
 
-      // 1. Khung viền mảnh phát sáng mời các mảnh puzzle tụ về
       const guideAlpha = finishing
         ? Math.max(0, 1 - finishElapsed / 0.35) * 0.45
         : Math.min(1, elapsed / 0.4) * 0.45;
@@ -755,7 +780,6 @@
         ctx.restore();
       }
 
-      // 2. Vẽ các mảnh đã ghép xong bên dưới (phẳng, khít liền mạch)
       const flying = [];
       let lockedCount = 0;
 
@@ -768,6 +792,7 @@
             p.lockT = elapsed;
             const tx = rx + p.sp.localX + p.sp.cellW / 2;
             const ty = ry + p.sp.localY + p.sp.cellH / 2;
+            S.pieceSnap(lockedCount / pieces.length);
             if (Math.random() < 0.42 || lockedCount === pieces.length) {
               addSparkles(tx, ty, lockedCount === pieces.length ? 10 : 2);
             }
@@ -779,20 +804,17 @@
         }
       }
 
-      // 3. Vẽ các mảnh đang bay lượn phía trên (có bóng đổ mềm & xoay về 0°)
       flying.sort((a, b) => a.raw - b.raw);
       for (const { p, raw } of flying) {
         const sp = p.sp;
         const targetCx = rx + sp.localX + sp.cellW / 2;
         const targetCy = ry + sp.localY + sp.cellH / 2;
 
-        // Giai đoạn chờ ngắn: mảnh xuất hiện lơ lửng mềm mại quanh màn hình
         const appear = clamp(elapsed / 0.42, 0, 1);
         const u = clamp(raw, 0, 1);
         const e = easeOutQuint(u);
         const inv = 1 - e;
 
-        // Đường cong bậc hai (Quadratic Bezier)
         const drift = u <= 0 ? Math.sin(elapsed * 1.4 + p.startRot * 5) * 6 : 0;
         const x = inv * inv * p.startX + 2 * inv * e * p.ctrlX + e * e * targetCx + drift;
         const y = inv * inv * p.startY + 2 * inv * e * p.ctrlY + e * e * targetCy + drift * 0.6;
@@ -809,11 +831,11 @@
         ctx.restore();
       }
 
-      // 4. Khi tất cả 80 mảnh đã khớp → hòa tan đường nối + vệt sáng lướt qua + bàn giao cho 3D Card
       if (!finishing && lockedCount === pieces.length && elapsed >= totalAssembleTime) {
         finishing = true;
         finishAt = now;
         finishElapsed = 0;
+        S.puzzleComplete();
         Sky.burst(rx + rw / 2, ry + rh * 0.45, W < 640 ? 22 : 34);
       }
 
@@ -821,12 +843,10 @@
         finishElapsed = Math.max(0, (now - finishAt) / 1000);
         const dissolve = clamp(finishElapsed / 0.42, 0, 1);
 
-        // Vẽ bức ảnh hoàn chỉnh mượt mà đè lên để xóa dần đường nối giữa 80 mảnh
         ctx.save();
         ctx.globalAlpha = dissolve;
         ctx.drawImage(fullCanvas, rx, ry, rw, rh);
 
-        // Vệt sáng vàng hồng lướt chéo ngang bức ảnh vừa ghép xong
         const sheenT = clamp((finishElapsed - 0.05) / 0.72, 0, 1);
         if (sheenT > 0 && sheenT < 1) {
           roundRectPath(ctx, rx, ry, rw, rh, cardRadius);
@@ -842,7 +862,6 @@
         }
         ctx.restore();
 
-        // Kích hoạt 3D Gallery Card ngay bên dưới ở thời điểm bức ảnh đã sáng rực
         if (finishElapsed >= 0.62 && onDone) {
           const cb = onDone;
           onDone = null;
@@ -857,7 +876,6 @@
         }
       }
 
-      // 5. Hạt sáng nhỏ lóe lên khi mảnh ghép khớp vào vị trí
       if (sparkles.length) {
         sparkles = sparkles.filter((s) => {
           s.life += dt;
@@ -878,7 +896,7 @@
   })();
 
   /* ------------------------------------------------------------------------
-     3D Gallery Card xoay được + câu hỏi ở mặt sau
+     Màn 3: 3D Gallery Card xoay được + câu hỏi ở mặt sau
      ---------------------------------------------------------------------- */
   const GalleryCard = (() => {
     const CFG = {
@@ -914,7 +932,7 @@
       const vh = (vv && vv.height) || innerHeight;
       const landscapeShort = vh < 560 && vw > vh;
       const padX = vw < 640 ? 40 : 64;
-      const reserveY = landscapeShort ? 132 : (vw < 640 ? 235 : 275);
+      const reserveY = landscapeShort ? 132 : (vw < 640 ? 245 : 280);
       const maxW = vw < 640 ? 480 : 610;
       const availW = Math.max(220, Math.min(vw - padX, maxW));
       const availH = Math.max(150, vh - reserveY);
@@ -927,13 +945,14 @@
       st.h = w / st.ratio;
     }
 
-    function syncFlipLabel() {
-      const isBack = Math.abs(wrap180(st.yaw)) > 90;
+    function syncFlipLabel(isBack) {
+      el.pcCard.classList.toggle("is-back-facing", isBack);
+      if (el.btnToBirthday) el.btnToBirthday.tabIndex = isBack ? 0 : -1;
       if (isBack !== st.backShown) {
         st.backShown = isBack;
         el.flipLabel.textContent = isBack
           ? (reviewCfg.flipToFrontLabel || "Xem mặt ảnh")
-          : (reviewCfg.flipToBackLabel || "Lật xem câu hỏi");
+          : (reviewCfg.flipToBackLabel || "Lật mặt sau");
       }
     }
 
@@ -945,7 +964,9 @@
       st.dragging = false;
       st.hover = false;
       st.backShown = false;
-      el.flipLabel.textContent = reviewCfg.flipToBackLabel || "Lật xem câu hỏi";
+      el.pcCard.classList.remove("is-back-facing");
+      if (el.btnToBirthday) el.btnToBirthday.tabIndex = -1;
+      el.flipLabel.textContent = reviewCfg.flipToBackLabel || "Lật mặt sau";
       el.pcCard.style.transform = "translate3d(0,0,0) rotateX(0deg) rotateY(0deg)";
     }
 
@@ -963,10 +984,12 @@
     function flip() {
       if (!st.ready) return;
       st.vy = st.vp = 0;
+      const targetYaw = (Math.round(st.yaw / 180) + 1) * 180;
       st.goal = {
-        yaw: (Math.round(st.yaw / 180) + 1) * 180,
+        yaw: targetYaw,
         pitch: Math.round(st.pitch / 360) * 360,
       };
+      S.flip(Math.abs(wrap180(targetYaw)) > 90);
     }
 
     function resetView() {
@@ -976,6 +999,7 @@
         yaw: Math.round(st.yaw / 360) * 360,
         pitch: Math.round(st.pitch / 360) * 360,
       };
+      S.click();
     }
 
     function initInput() {
@@ -985,6 +1009,8 @@
 
       el.pcScene.addEventListener("pointerdown", (e) => {
         if (!st.ready) return;
+        // Không bắt drag/flip nếu người dùng bấm vào nút "Tiếp tục" ẩn sau lưng thẻ
+        if (e.target.closest("#btn-to-birthday")) return;
         if (e.pointerType === "mouse" && e.button !== 0) return;
         if (drag) return;
         drag = {
@@ -1018,6 +1044,7 @@
           st.pitch += dPitch;
           st.vy = clamp(st.vy * 0.5 + (dYaw / dt) * 0.5, -CFG.maxSpin, CFG.maxSpin);
           st.vp = clamp(st.vp * 0.5 + (dPitch / dt) * 0.5, -CFG.maxSpin, CFG.maxSpin);
+          S.dragShimmer(Math.hypot(st.vy, st.vp));
           drag.lx = e.clientX;
           drag.ly = e.clientY;
           drag.lt = now;
@@ -1081,7 +1108,7 @@
         const k = 1 - Math.exp(-CFG.goalRate * dt);
         st.yaw += (st.goal.yaw - st.yaw) * k;
         st.pitch += (st.goal.pitch - st.pitch) * k;
-        if (Math.abs(st.goal.yaw - st.yaw) < 0.05 && Math.abs(st.goal.pitch - st.pitch) < 0.05) {
+        if (Math.abs(st.goal.yaw - st.yaw) < 0.05 && Math.abs(st.goal.pitch - statePitch()) < 0.05) {
           st.yaw = ((st.goal.yaw % 360) + 360) % 360;
           st.pitch = ((st.goal.pitch % 360) + 360) % 360;
           st.goal = null;
@@ -1134,10 +1161,145 @@
       el.cardShadow.style.transform = `translate(calc(-50% + ${(-nx * st.w * 0.08).toFixed(1)}px), 0) scaleX(${squash.toFixed(3)})`;
       el.cardAura.style.transform = `translate(calc(-50% + ${(nx * 18).toFixed(1)}px), calc(-50% + ${(-ny * 18).toFixed(1)}px))`;
 
-      syncFlipLabel();
+      const frontNormalZ = Math.cos(rx * RAD) * Math.cos(ry * RAD);
+      syncFlipLabel(frontNormalZ < -0.12);
+    }
+
+    function statePitch() {
+      return st.pitch;
     }
 
     return { fit, initInput, resetImmediate, setReady, flip, resetView, step };
+  })();
+
+  /* ------------------------------------------------------------------------
+     Màn 4: Chúc mừng sinh nhật — Vẽ chiếc bánh kem & gõ lời chúc đồng thời
+     ---------------------------------------------------------------------- */
+  const BirthdayStage = (() => {
+    let timers = [];
+    let runId = 0;
+
+    const DEFAULT_LINES = [
+      "Chúc mừng ! Bạn đã vượt qua câu hỏi thứ tư. Bạn đã tìm được “mã” cho chính bạn, việc còn lại là chờ đợi “mã” tìm thấy bạn nữa mà thôi.",
+      "Chúc bạn tuổi mới Mã đáo thành công nhé !",
+    ];
+
+    function schedule(fn, delayMs) {
+      const id = setTimeout(fn, delayMs);
+      timers.push(id);
+      return id;
+    }
+
+    function cancel() {
+      runId++;
+      timers.forEach((id) => clearTimeout(id));
+      timers = [];
+      el.cakeArt.classList.remove("is-drawing");
+      el.birthdayActions.classList.remove("is-visible");
+    }
+
+    function prepareSlot(node, fullText) {
+      node.textContent = "";
+      const typed = document.createElement("span");
+      typed.className = "typed";
+      const caret = document.createElement("span");
+      caret.className = "type-caret";
+      caret.setAttribute("aria-hidden", "true");
+      const ghost = document.createElement("span");
+      ghost.className = "ghost-rest";
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.textContent = fullText;
+      node.append(typed, ghost);
+      node.setAttribute("aria-label", fullText);
+      return { node, typed, caret, ghost, chars: Array.from(fullText) };
+    }
+
+    function typeLine(slot, speed, startCharIdx, currentRun) {
+      return new Promise((resolve) => {
+        slot.node.insertBefore(slot.caret, slot.ghost);
+        let i = 0;
+        const total = slot.chars.length;
+
+        function nextChar() {
+          if (currentRun !== runId) return;
+          if (i >= total) {
+            resolve(startCharIdx + total);
+            return;
+          }
+          const ch = slot.chars[i++];
+          slot.typed.textContent += ch;
+          slot.ghost.textContent = slot.chars.slice(i).join("");
+
+          if (ch.trim()) S.typeKey(startCharIdx + i);
+
+          let wait = speed;
+          if (ch === "," || ch === ";") wait += 160;
+          else if (ch === "." || ch === "!" || ch === "?") wait += 340;
+          schedule(nextChar, wait);
+        }
+
+        nextChar();
+      });
+    }
+
+    async function start() {
+      cancel();
+      const myRun = ++runId;
+      const lines = Array.isArray(birthdayCfg.lines) && birthdayCfg.lines.length >= 2
+        ? birthdayCfg.lines
+        : DEFAULT_LINES;
+      const baseSpeed = Math.max(16, Number(birthdayCfg.typeSpeed) || 36);
+
+      el.bdSep.classList.remove("is-shown");
+      const slot0 = prepareSlot(el.bdLine0, lines[0]);
+      const slot1 = prepareSlot(el.bdLine1, lines[1]);
+
+      if (reduceMotion) {
+        el.cakeArt.classList.add("is-drawing");
+        slot0.typed.textContent = lines[0];
+        slot0.ghost.textContent = "";
+        el.bdSep.classList.add("is-shown");
+        slot1.typed.textContent = lines[1];
+        slot1.ghost.textContent = "";
+        el.birthdayActions.classList.add("is-visible");
+        return;
+      }
+
+      // Khởi động hiệu ứng vẽ chiếc bánh kem + nốt chuông pha lê đồng bộ nét vẽ
+      void el.cakeArt.offsetWidth;
+      el.cakeArt.classList.add("is-drawing");
+
+      [140, 480, 960, 1460].forEach((ms, idx) => {
+        schedule(() => { if (myRun === runId) S.sketch(idx * 2 + 1); }, ms);
+      });
+      schedule(() => {
+        if (myRun !== runId) return;
+        S.candleLight();
+        const r = el.cakeArt.getBoundingClientRect();
+        if (r.width > 0) Sky.burst(r.left + r.width / 2, r.top + r.height * 0.22, innerWidth < 640 ? 14 : 22);
+      }, 1980);
+
+      // Đồng thời bắt đầu hiệu ứng gõ lời chúc
+      schedule(async () => {
+        if (myRun !== runId) return;
+        const countAfter0 = await typeLine(slot0, baseSpeed, 0, myRun);
+        if (myRun !== runId) return;
+        slot0.caret.remove();
+        el.bdSep.classList.add("is-shown");
+
+        schedule(async () => {
+          if (myRun !== runId) return;
+          await typeLine(slot1, Math.round(baseSpeed * 1.08), countAfter0, myRun);
+          if (myRun !== runId) return;
+          slot1.caret.classList.add("is-done");
+          el.birthdayActions.classList.add("is-visible");
+          Sky.cannons();
+          S.birthdayMelody();
+        }, 420);
+      }, 420);
+    }
+
+    return { start, cancel };
   })();
 
   /* ------------------------------------------------------------------------
@@ -1165,18 +1327,34 @@
   }
 
   /* ------------------------------------------------------------------------
-     Chuyển màn giữa 3 panel: Main -> Gift -> Review (80 mảnh ghép + 3D Card)
+     Chuyển màn mượt mà giữa 4 panel: Main -> Gift -> Review -> Birthday
      ---------------------------------------------------------------------- */
+  const PANEL_ORDER = [el.main, el.gift, el.review, el.birthday];
   let busy = false;
+  let giftSketchTimers = [];
+
+  function clearGiftTimers() {
+    giftSketchTimers.forEach((id) => clearTimeout(id));
+    giftSketchTimers = [];
+  }
 
   function show(next, onEnter) {
     const cur = document.querySelector(".panel.is-active");
     if (busy || !cur || cur === next) return;
     busy = true;
+
+    const forward = PANEL_ORDER.indexOf(next) >= PANEL_ORDER.indexOf(cur);
+    S.transition(forward);
+
+    if (cur === el.gift) clearGiftTimers();
     if (cur === el.review) {
       PuzzleShow.cancel();
       GalleryCard.setReady(false);
     }
+    if (cur === el.birthday) {
+      BirthdayStage.cancel();
+    }
+
     cur.classList.add("is-leaving");
     setTimeout(() => {
       cur.classList.remove("is-active", "is-leaving");
@@ -1185,14 +1363,22 @@
       next.inert = false;
       next.removeAttribute("aria-hidden");
       next.classList.add("is-active");
+
       if (next === el.main) requestAnimationFrame(fitTitle);
+      if (next === el.gift && !reduceMotion) {
+        [180, 420, 680, 1180].forEach((ms, i) => {
+          giftSketchTimers.push(setTimeout(() => S.sketch(i * 2), ms));
+        });
+      }
       if (next === el.review) {
         GalleryCard.fit();
         GalleryCard.resetImmediate();
       }
+
       const focusTarget =
         next === el.gift ? el.giftTitle :
         next === el.review ? el.reviewTitle :
+        next === el.birthday ? el.birthdayTitle :
         el.title;
       focusTarget.focus({ preventScroll: true });
       window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
@@ -1205,7 +1391,6 @@
     GalleryCard.fit();
     GalleryCard.resetImmediate();
     GalleryCard.setReady(false);
-    // Chờ tiêu đề "Cùng xem lại nhé" hiện lên nhẹ nhàng rồi 80 mảnh puzzle bay vào ghép
     setTimeout(() => {
       if (!el.review.classList.contains("is-active")) return;
       PuzzleShow.start(() => {
@@ -1227,19 +1412,34 @@
     setTimeout(() => s.remove(), 800);
   }
 
-  // Nút "Tiếp tục" ở Màn 1 -> sang Màn 2 ("Bạn thật tuyệt vời!")
+  /* ----- Gắn hiệu ứng hover âm thanh nhẹ nhàng trên máy tính ----- */
+  if (finePointer) {
+    document.querySelectorAll(".cta, .pill-btn, .back, .sound-toggle").forEach((b) => {
+      b.addEventListener("pointerenter", (e) => {
+        if (e.pointerType === "mouse") S.hover();
+      });
+    });
+  }
+
+  if (el.btnSound) {
+    el.btnSound.addEventListener("click", () => S.toggle());
+  }
+
+  // Màn 1 -> Màn 2 ("Bạn thật tuyệt vời!")
   el.cont.addEventListener("click", (e) => {
     if (busy) return;
+    S.click();
     ripple(el.cont, e);
     const r = el.cont.getBoundingClientRect();
     Sky.burst(r.left + r.width / 2, r.top + r.height / 2, innerWidth < 640 ? 28 : 42);
     navigator.vibrate && navigator.vibrate(12);
-    setTimeout(() => show(el.gift), reduceMotion ? 0 : 240);
+    setTimeout(() => show(el.gift), reduceMotion ? 0 : 220);
   });
 
-  // Nút "Tiếp tục" ở Màn 2 -> sang Màn 3 ("Cùng xem lại nhé")
+  // Màn 2 -> Màn 3 ("Cùng xem lại nhé")
   el.toReview.addEventListener("click", (e) => {
     if (busy) return;
+    S.click();
     ripple(el.toReview, e);
     const r = el.toReview.getBoundingClientRect();
     Sky.burst(r.left + r.width / 2, r.top + r.height / 2, innerWidth < 640 ? 24 : 36);
@@ -1251,24 +1451,61 @@
       setTimeout(() => { location.href = url; }, reduceMotion ? 0 : 1000);
       return;
     }
-    setTimeout(() => show(el.review, launchReviewSequence), reduceMotion ? 0 : 240);
+    setTimeout(() => show(el.review, launchReviewSequence), reduceMotion ? 0 : 220);
   });
 
-  // Nút "Xem lại" ở Màn 2 -> về Màn 1
+  // Màn 2 -> về Màn 1
   el.back.addEventListener("click", () => {
+    S.click();
     show(el.main);
     setTimeout(() => Sky.rain(innerWidth < 640 ? 22 : 34), 1300);
   });
 
-  // Các nút ở Màn 3
+  // Màn 3: Lật thẻ, Ghép lại, Quay lại, và Tiếp tục -> Màn 4 ("Chúc mừng sinh nhật")
   el.btnFlip.addEventListener("click", () => GalleryCard.flip());
   el.btnReplayPuzzle.addEventListener("click", () => {
     if (busy) return;
+    S.click();
     PuzzleShow.cancel();
     launchReviewSequence();
   });
   el.btnBackGift.addEventListener("click", () => {
+    S.click();
     show(el.gift);
+  });
+  el.btnToBirthday.addEventListener("pointerdown", (e) => {
+    e.stopPropagation();
+  });
+  el.btnToBirthday.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (busy || !el.pcCard.classList.contains("is-back-facing")) return;
+    S.click();
+    ripple(el.btnToBirthday, e);
+    const r = el.btnToBirthday.getBoundingClientRect();
+    Sky.burst(r.left + r.width / 2, r.top + r.height / 2, innerWidth < 640 ? 24 : 36);
+    navigator.vibrate && navigator.vibrate(12);
+    setTimeout(() => show(el.birthday, () => BirthdayStage.start()), reduceMotion ? 0 : 220);
+  });
+
+  // Màn 4: Xem lại bánh kem & gõ lời chúc, Quay lại Màn 3, Về Màn 1
+  el.btnReplayBirthday.addEventListener("click", () => {
+    if (busy) return;
+    S.click();
+    BirthdayStage.start();
+  });
+  el.btnBackReview.addEventListener("click", () => {
+    S.click();
+    show(el.review, () => {
+      GalleryCard.fit();
+      GalleryCard.resetImmediate();
+      GalleryCard.setReady(true);
+    });
+  });
+  el.btnRestartAll.addEventListener("click", () => {
+    S.click();
+    show(el.main, () => {
+      setTimeout(Sky.cannons, 500);
+    });
   });
 
   /* ------------------------------------------------------------------------

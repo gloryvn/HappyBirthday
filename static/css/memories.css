@@ -1,0 +1,271 @@
+/* ===== Chuỗi kỷ niệm tự chạy + lời chúc gõ chữ — nạp sau upgrade.css
+   (xóa file này + memories.js để quay về bản cũ) ===== */
+
+/* ---------- Gallery dạng "dây kỷ niệm" ---------- */
+#gallery.mem-auto{
+  position:relative;
+  overflow:visible;
+  gap:clamp(4.4rem,17vw,6.2rem);
+  padding-top:clamp(3.4rem,12vw,4.4rem);
+  padding-bottom:clamp(4rem,14vw,5rem);
+}
+#gallery.mem-auto .pol{position:relative;z-index:1}
+#gallery.mem-auto .pol:not(.mem-on){opacity:0;pointer-events:none}
+#gallery.mem-auto .pol.mem-on{opacity:1}
+#gallery.mem-playing,#gallery.mem-playing *{pointer-events:none!important}
+
+/* Ảnh gần điểm chính giữa màn hình nhất: rung nhẹ gợi ý nhấp vào xem */
+#gallery.mem-auto .pol.mem-focus{
+  z-index:2;
+  box-shadow:0 18px 42px #d6264f38,0 0 24px #ffc2d488,0 4px 12px #5a2a3c24;
+}
+#gallery.mem-auto .pol.mem-focus:not(.mem-drop){
+  animation:memWiggle 2.5s ease-in-out infinite;
+}
+#gallery.mem-auto .pol.mem-focus:not(.mem-drop) .mem-pin b{
+  animation:memPinPulse 2.5s ease-in-out infinite;
+}
+@keyframes memWiggle{
+  0%,46%,100%{transform:perspective(900px) translateY(0) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1)}
+  7%{transform:perspective(900px) translateY(-3px) rotateX(1.5deg) rotateY(-4deg) rotateZ(-2.2deg) scale(1.022)}
+  15%{transform:perspective(900px) translateY(-4px) rotateX(-1deg) rotateY(4.5deg) rotateZ(2.1deg) scale(1.026)}
+  23%{transform:perspective(900px) translateY(-2px) rotateX(1deg) rotateY(-3deg) rotateZ(-1.5deg) scale(1.018)}
+  31%{transform:perspective(900px) translateY(-1px) rotateX(0deg) rotateY(1.8deg) rotateZ(.9deg) scale(1.01)}
+  39%{transform:perspective(900px) translateY(0) rotateX(0deg) rotateY(-.6deg) rotateZ(-.3deg) scale(1.003)}
+}
+@keyframes memPinPulse{
+  0%,46%,100%{scale:1}
+  15%{scale:1.35}
+  31%{scale:1.18}
+}
+@media(hover:hover) and (pointer:fine){
+  #gallery.mem-auto .pol.mem-focus:hover{z-index:3;animation:none}
+  #gallery.mem-auto .pol.mem-focus:hover .mem-pin b{animation:none}
+}
+
+/* Ảnh rơi xuống, đung đưa quanh chiếc kẹp như đang treo trên dây */
+#gallery .pol.mem-drop{transform-origin:50% -14px;animation:memDrop 1.25s cubic-bezier(.25,.8,.35,1) backwards}
+@keyframes memDrop{
+  0%{opacity:0;transform:perspective(900px) translateY(-54px) rotate(-11deg) scale(.82)}
+  30%{opacity:1;transform:perspective(900px) translateY(8px) rotate(6deg) scale(1.03)}
+  50%{transform:perspective(900px) translateY(-3px) rotate(-3.4deg) scale(1)}
+  68%{transform:perspective(900px) translateY(0) rotate(1.8deg) scale(1)}
+  84%{transform:perspective(900px) translateY(0) rotate(-.7deg) scale(1)}
+  100%{opacity:1;transform:perspective(900px) translateY(0) rotate(0deg) scale(1)}
+}
+
+/* Kẹp gỗ nhỏ giữ ảnh trên dây */
+.mem-pin{
+  position:absolute;left:50%;top:-19px;z-index:3;
+  width:14px;height:36px;margin-left:-7px;
+  border-radius:3px 3px 5px 5px;
+  background:linear-gradient(90deg,#c88e5c,#f4d4a6 42%,#e6b682 58%,#c88e5c);
+  box-shadow:0 3px 7px #5a2a3c45,inset 0 1px 0 #fff8;
+  pointer-events:none;font-style:normal;
+}
+.mem-pin::before{content:"";position:absolute;left:50%;top:3px;bottom:4px;width:1px;margin-left:-.5px;background:#9c66388c}
+.mem-pin::after{content:"";position:absolute;left:-2px;right:-2px;top:11px;height:6px;border-radius:3px;background:linear-gradient(#fdfdfd,#b9b9b9 60%,#8f8f8f);box-shadow:0 1px 2px #0004}
+.mem-pin b{position:absolute;left:50%;bottom:2px;translate:-50% 0;font-size:9px;line-height:1;color:var(--cherry);text-shadow:0 0 3px #fff}
+#gallery .pol.mem-drop .mem-pin{animation:memPin .55s .15s cubic-bezier(.3,1.7,.5,1) backwards}
+@keyframes memPin{from{opacity:0;scale:.2;translate:0 -14px}}
+
+/* Sợi dây SVG nằm phía sau ảnh */
+.mem-string{position:absolute;left:0;top:0;z-index:0;overflow:visible;pointer-events:none}
+.mem-string path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.mem-string .mem-glow{stroke:#fff;stroke-width:7;opacity:.6}
+.mem-string .mem-line{stroke:url(#memGrad);stroke-width:2.4}
+.mem-string .mem-seg{opacity:0}
+.mem-string .mem-seg.on{opacity:1}
+.mem-bead,.mem-end,.mem-start{transform-box:fill-box;transform-origin:center;scale:0;transition:scale .55s cubic-bezier(.3,1.8,.5,1)}
+.mem-bead{fill:var(--cherry);stroke:#fff;stroke-width:1.4}
+.mem-end{fill:var(--cherry);stroke:#fff;stroke-width:1.2}
+.mem-start{fill:var(--gold);stroke:#fff;stroke-width:2}
+.mem-bead.on,.mem-start.on{scale:1}
+.mem-end.on{scale:1;animation:memBeat 1.6s .6s ease-in-out infinite}
+@keyframes memBeat{0%,100%{scale:1}12%{scale:1.22}24%{scale:1}36%{scale:1.14}48%{scale:1}}
+.mem-spark{opacity:0;transition:opacity .25s}
+.mem-spark.on{opacity:1}
+
+/* Nút bỏ qua + gợi ý khám phá */
+#memSkip,#memHint{
+  position:fixed;left:50%;z-index:66;translate:-50% 20px;opacity:0;pointer-events:none;
+  bottom:calc(env(safe-area-inset-bottom) + 18px);
+  transition:opacity .45s,translate .45s;
+  font:700 .95rem Quicksand,sans-serif;white-space:nowrap;
+}
+#memSkip{
+  border:1px solid #fff;border-radius:999px;padding:.55rem 1.25rem;min-height:42px;
+  color:var(--cherry);background:#fffc;box-shadow:0 6px 18px #5a2a3c33;cursor:pointer;touch-action:manipulation;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+}
+#memSkip.on{opacity:1;translate:-50% 0;pointer-events:auto}
+#memSkip:active{scale:.95}
+#memHint{
+  padding:.6rem 1.3rem;border-radius:999px;color:#fff;
+  background:linear-gradient(135deg,var(--cherry),#ff6f91);box-shadow:0 8px 22px #d6264f55;
+}
+#memHint.on{opacity:1;translate:-50% 0;animation:memHintBob 1.4s .5s ease-in-out infinite}
+@keyframes memHintBob{50%{translate:-50% -6px}}
+
+/* ---------- Birthday Wishes: chữ hiện mềm mại như nét mực lan trên giấy ---------- */
+#wishes{cursor:default}
+#wishes .tw-c{
+  opacity:0;
+  text-shadow:0 0 12px rgba(214,38,79,.42);
+  transition:opacity .58s cubic-bezier(.22,1,.36,1),text-shadow .85s ease-out;
+}
+#wishes .tw-c.on{
+  opacity:1;
+  text-shadow:0 0 0 rgba(214,38,79,0);
+}
+#wishes.tw-reset .tw-c{transition:none}
+
+/* ---------- Hiệu ứng vẽ từng nét (Hộp quà, Bánh kem, Phong bì & Lá thư) ---------- */
+.art-svg{display:block;width:100%;height:100%;overflow:visible}
+.art-svg .dr{
+  stroke-dasharray:1;
+  stroke-dashoffset:1;
+  fill-opacity:0;
+}
+.art-svg .dr-fill{opacity:0}
+.art-svg .s1{--d:.04s}
+.art-svg .s2{--d:.22s}
+.art-svg .s3{--d:.42s}
+.art-svg .s4{--d:.62s}
+.art-svg .s5{--d:.84s}
+.art-svg .s6{--d:1.08s}
+
+#gift.show .art-svg .dr,
+#s2.on #cake .art-svg .dr,
+#wishes.draw-on .art-svg .dr,
+#env.draw-on .env-part .art-svg .dr,
+#env.open .letter .art-svg .dr{
+  animation:
+    svgDraw .75s cubic-bezier(.35,0,.25,1) calc(var(--base,0s) + var(--d,0s)) forwards,
+    svgFill .55s ease-out calc(var(--base,0s) + var(--d,0s) + .38s) forwards;
+}
+#gift.show .art-svg .dr-fill,
+#s2.on #cake .art-svg .dr-fill,
+#wishes.draw-on .art-svg .dr-fill,
+#env.draw-on .env-part .art-svg .dr-fill,
+#env.open .letter .art-svg .dr-fill{
+  animation:svgFade .55s ease-out calc(var(--base,0s) + var(--d,0s) + .42s) forwards;
+}
+@keyframes svgDraw{to{stroke-dashoffset:0}}
+@keyframes svgFill{to{fill-opacity:1}}
+@keyframes svgFade{to{opacity:1}}
+
+/* Hộp quà vẽ từng nét */
+#gift.art-gift{
+  width:clamp(170px,45vw,200px);
+  height:clamp(170px,45vw,200px);
+  opacity:0;
+  scale:.92;
+  filter:drop-shadow(0 14px 24px rgba(184,29,69,.22));
+  transition:opacity .25s,scale .5s cubic-bezier(.22,1,.36,1);
+}
+#gift.art-gift.show{
+  opacity:1;
+  scale:1;
+  animation:shake 2.6s 1.95s infinite;
+}
+#gift.art-gift.open{animation:none}
+#gift.art-gift b{
+  inset:0;
+  width:100%;
+  height:100%;
+  left:50%;
+  translate:-50% 0;
+  background:none;
+  border-radius:0;
+}
+#gift.art-gift b::before,#gift.art-gift b::after{content:none;display:none}
+#gift.art-gift .lid{
+  z-index:2;
+  transform-origin:50% 42%;
+  transition:transform .95s cubic-bezier(.22,1,.36,1),opacity .85s .1s;
+}
+#gift.art-gift.open .lid{
+  transform:translateY(-86px) rotate(-22deg) scale(1.05);
+  opacity:0;
+}
+#gift.art-gift .gift-rays{
+  opacity:0;
+  transform-box:fill-box;
+  transform-origin:50% 85%;
+  scale:.4;
+  transition:opacity .45s,scale .85s cubic-bezier(.22,1,.36,1);
+}
+#gift.art-gift.open .gift-rays{opacity:1;scale:1.18}
+#gift.art-gift.show .gift-spark{
+  transform-box:fill-box;
+  transform-origin:center;
+  animation:giftTwinkle 2.2s 1.8s ease-in-out infinite alternate;
+}
+@keyframes giftTwinkle{to{scale:1.22;rotate:15deg}}
+
+/* Bánh kem 3 tầng vẽ từng nét */
+#cake svg.art-svg{width:min(66vw,264px,35svh)}
+
+/* Phong bì & lá thư vẽ từng nét */
+#env.art-env{
+  width:min(312px,84vw);
+  height:auto;
+  aspect-ratio:300/190;
+  filter:drop-shadow(0 14px 28px rgba(90,42,60,.22));
+}
+#env.art-env .back,
+#env.art-env .front,
+#env.art-env .flap,
+#env.art-env .seal{
+  background:none;
+  clip-path:none;
+  border-radius:0;
+  box-shadow:none;
+}
+#env.art-env .flap{height:60%}
+#env.art-env .seal{
+  top:54%;
+  width:64px;
+  height:64px;
+  translate:-50% -50%;
+  display:block;
+}
+#env.art-env.draw-on:not(.open) .seal svg{
+  animation:sealPulse 2.4s 1.9s ease-in-out infinite;
+}
+@keyframes sealPulse{50%{scale:1.08;filter:drop-shadow(0 0 10px rgba(214,38,79,.45))}}
+#env.art-env .letter{
+  opacity:0;
+  transition:opacity .45s .85s,transform 2s 1s ease-in-out,height 2s 1s ease-in-out;
+}
+#env.art-env.draw-on .letter{opacity:1}
+#env.art-env.open .letter{
+  transform:translateY(-86px);
+  height:345px;
+  transition:opacity .2s,transform 2s 1s ease-in-out,height 2s 1s ease-in-out;
+}
+.paper-ornament{
+  display:block;
+  width:min(220px,78%);
+  height:auto;
+  margin:2px auto 10px;
+  overflow:visible;
+}
+.paper-ornament.foot{
+  width:min(150px,58%);
+  margin:8px auto 0;
+}
+#env.open .letter{--base:1.15s}
+
+@media(min-width:760px){
+  #gallery.mem-auto{gap:6.4rem}
+}
+@media(prefers-reduced-motion:reduce){
+  #gallery .pol.mem-drop,#gallery .pol.mem-drop .mem-pin,.mem-end.on,
+  #gallery.mem-auto .pol.mem-focus,#gallery.mem-auto .pol.mem-focus .mem-pin b,
+  #gift.art-gift.show .gift-spark,#env.art-env.draw-on:not(.open) .seal svg{animation:none}
+  #wishes .tw-c{transition:none}
+  .art-svg .dr{stroke-dashoffset:0!important;fill-opacity:1!important;animation:none!important}
+  .art-svg .dr-fill,#env.art-env .letter{opacity:1!important;animation:none!important}
+}

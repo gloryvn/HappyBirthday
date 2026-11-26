@@ -5,6 +5,7 @@ Các nhánh đường dẫn độc lập:
     /happybirthdaymain  -> Trang chào mừng và chúc mừng sinh nhật
     /jake               -> Trang Photocard 3D của Jake (nhánh độc lập trong thư mục jake/)
     /co-ma-la-duoc      -> Trang chúc mừng hoàn thành trò chơi "Tìm mã" (thư mục co_ma_la_duoc/)
+    /giai               -> Hành trình quyển sách "Giải" — sách 3D cinematic (thư mục giai/)
 
 Chạy:
     python app.py                                # http://127.0.0.1:5000
@@ -19,11 +20,13 @@ from pathlib import Path
 from flask import Flask, Response, abort, render_template, request, send_file, send_from_directory
 
 from co_ma_la_duoc.app import co_ma_la_duoc_bp
+from giai.app import giai_bp
 from jake.app import jake_bp
 
 app = Flask(__name__)
 app.register_blueprint(jake_bp, url_prefix="/jake")
 app.register_blueprint(co_ma_la_duoc_bp, url_prefix="/co-ma-la-duoc")
+app.register_blueprint(giai_bp, url_prefix="/giai")
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = (BASE_DIR / "static").resolve()

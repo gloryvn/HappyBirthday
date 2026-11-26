@@ -1,10 +1,18 @@
-/* ===== CẤU HÌNH NỘI DUNG — chỉ cần sửa file này ===== */
+/* ===== CẤU HÌNH NỘI DUNG & ÂM THANH — chỉ cần sửa file này ===== */
 window.CMLD_CONFIG = {
-  // ----- Màn 1: Chúc mừng vượt qua thử thách ghép Puzzle & quét mã QR -----
+  // ----- Âm thanh (Web Audio tự tổng hợp tiếng hộp nhạc / chuông pha lê dịu nhẹ) -----
+  sound: {
+    enabled: true,
+    masterVolume: 0.55,
+    ambient: true,        // nhạc nền hộp nhạc + chuông gió thoảng nhẹ
+    ambientVolume: 0.16,
+    sfxVolume: 0.42       // hiệu ứng âm thanh cho nút bấm, lật thẻ, ghép hình, vẽ bánh & gõ chữ
+  },
+
+  // ----- Màn 1: Trang chào mừng đầu tiên -----
   eyebrow: "Có mã là được",
   title: "CONGRATULATIONS!",
-  // Cho phép thẻ <em> để nhấn nhẹ chữ (in nghiêng, màu hồng đậm)
-  message: "Chúc mừng bạn đã ghép trọn các mảnh <em>puzzle</em> và quét thành công mã <em>QR</em> bí mật!",
+  message: "Chúc mừng bạn đã tìm được đến đây",
   continueLabel: "Tiếp tục",
 
   // ----- Màn 2: Bạn thật tuyệt vời! -----
@@ -12,35 +20,48 @@ window.CMLD_CONFIG = {
     eyebrow: "Dành riêng cho bạn",
     title: "Bạn thật tuyệt vời!",
     text: [
-      "Từng mảnh puzzle nhỏ bé được ghép lại bằng sự kiên nhẫn đã ghép nên chiếc mã QR mở ra cánh cửa này.",
-      "Và giờ, cùng ngắm lại bức tranh kỷ niệm vừa được tạo nên từ những mảnh ghép ấy nhé. ♡"
+      "Chính sự kiên nhẫn của bạn đã kết nối từng mảnh ghép tưởng chừng rời rạc thành một bức tranh trọn vẹn",
+      "Và giờ, cùng ngắm lại bức tranh kỷ niệm vừa được tạo nên. ♡"
     ],
     continueLabel: "Tiếp tục",
-    // Để trống "" → bấm "Tiếp tục" sẽ chuyển sang màn 3 "Cùng xem lại nhé" (80 mảnh ghép + thẻ 3D).
     continueUrl: "",
     backLabel: "Xem lại"
   },
 
-  // ----- Màn 3: Cùng xem lại nhé (80 mảnh puzzle ghép thành lego-picture.webp + 3D Gallery Card) -----
+  // ----- Màn 3: Cùng xem lại nhé (80 mảnh puzzle + 3D Card ẩn nút Tiếp tục ở mặt sau) -----
   review: {
     eyebrow: "80 mảnh ghép · Một kỷ niệm",
     title: "Cùng xem lại nhé",
-    // Số cột x số hàng = 10 x 8 = 80 mảnh ghép khớp hoàn hảo
     cols: 10,
     rows: 8,
-    // Để trống "" để dùng ảnh mặc định lego-picture.webp đã tối ưu sẵn
     image: "",
     assemblingText: "Đang ghép 80 mảnh ký ức...",
     hintPointer: "Kéo để xoay 3D · Chạm để lật mặt sau · Nhấp đúp để đặt lại",
-    hintTouch: "Kéo để xoay 3D · Chạm để lật xem câu hỏi mặt sau",
-    flipToBackLabel: "Lật xem câu hỏi",
+    hintTouch: "Kéo để xoay 3D · Chạm để lật mặt sau",
+    flipToBackLabel: "Lật mặt sau",
     flipToFrontLabel: "Xem mặt ảnh",
     replayLabel: "Ghép lại",
     backLabel: "Quay lại",
 
-    // ★ Câu hỏi hiển thị ở mặt sau thẻ 3D (chỉnh sửa trực tiếp tại đây)
-    cardBackHead: "✦  Câu hỏi dành cho bạn  ✦",
-    cardQuestion: "Bạn có nhớ khoảnh khắc trong bức ảnh này được chụp ở đâu và vào dịp nào không?",
-    cardQuestionSub: "Hãy giữ câu trả lời của riêng bạn — điều bất ngờ đẹp nhất vẫn còn ở phía trước ♡"
+    // ★ Mặt sau của card ảnh: câu nói + nút "Tiếp tục" ẩn sau lưng thẻ
+    cardBackHead: "✦",
+    cardQuestion: "Có mã là được, bạn đã tìm thấy chưa?",
+    cardQuestionSub: "",
+    continueLabel: "Tiếp tục"
+  },
+
+  // ----- Màn 4: Chúc mừng sinh nhật (Vẽ bánh kem + hiệu ứng gõ lời chúc) -----
+  birthday: {
+    eyebrow: "Tuổi mới rực rỡ",
+    title: "Chúc mừng sinh nhật",
+    // Các đoạn lời chúc được hiệu ứng gõ chữ (typewriter) lần lượt đồng thời khi bánh kem được vẽ lên
+    lines: [
+      "Chúc mừng ! Bạn đã vượt qua câu hỏi thứ tư. Bạn đã tìm được “mã” cho chính bạn, việc còn lại là chờ đợi “mã” tìm thấy bạn nữa mà thôi.",
+      "Chúc bạn tuổi mới Mã đáo thành công nhé !"
+    ],
+    typeSpeed: 36,        // tốc độ gõ mỗi ký tự (ms)
+    replayLabel: "Xem lại",
+    backLabel: "Quay lại",
+    restartLabel: "Về đầu trang"
   }
 };
