@@ -1384,7 +1384,7 @@
    4. CHƯƠNG 5: CAO TRÀO ĐIỆN ẢNH — CHIẾC RƯƠNG HOA HẠNH NHÂN & Ổ KHÓA 3·3·3
    ========================================================================== */
 
-.finale-scene {
+.scene-view.finale-scene {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1392,7 +1392,7 @@
   background: transparent;
   transition: opacity 0.6s ease;
   overflow: hidden;
-  perspective: 1400px;
+  padding: 0;
 }
 
 /* Lớp nền sân khấu trưng bày mờ dần vào khi sách tan, giữ sách 3D rõ nét ở Hồi I */
@@ -1404,7 +1404,7 @@
   opacity: 0;
   will-change: opacity;
   background:
-    radial-gradient(84% 72% at 48% 36%, rgba(30, 42, 56, 0.64), rgba(14, 12, 10, 0.92) 56%, rgba(5, 4, 4, 0.99) 100%);
+    radial-gradient(84% 72% at 50% 42%, rgba(30, 42, 56, 0.62), rgba(14, 12, 10, 0.92) 56%, rgba(5, 4, 4, 0.99) 100%);
 }
 
 .finale-scene.is-epilogue .finale-backdrop {
@@ -1479,6 +1479,28 @@
 .finale-cv--back { z-index: 1; }
 .finale-cv--front { z-index: 3; }
 
+/* Trong Epilogue, lớp hạt & cánh hoa bay dịu phía sau khung lưu chiểu để không che chữ khi đọc */
+.finale-scene.is-epilogue .finale-cv--front {
+  z-index: 2;
+}
+
+/* Khung cuộn độc lập cho chiếc rương & phiếu lưu chiểu (nền & canvas luôn ghim cố định không bị trượt lệch) */
+.finale-scroll {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 24px calc(env(safe-area-inset-bottom, 0px) + 24px);
+  overflow: visible;
+}
+
+.finale-scene.is-epilogue .finale-scroll {
+  z-index: 4;
+}
+
 /* Khung sân khấu camera 3D chứa chiếc rương Hoa Hạnh Nhân & ổ khóa hồng (z=2) */
 .finale-stage-wrap {
   position: relative;
@@ -1491,18 +1513,16 @@
   overflow: visible;
   opacity: 0;
   pointer-events: none;
-  transform-style: preserve-3d;
-  will-change: transform, opacity, filter;
+  will-change: transform, opacity;
   transition:
-    width 0.95s var(--ease-out),
-    height 0.95s var(--ease-out);
+    width 0.85s var(--ease-out),
+    height 0.85s var(--ease-out);
 }
 
 .finale-chest-svg {
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: drop-shadow(0 30px 56px rgba(0, 0, 0, 0.68));
 }
 
 .chest-lid-sheen {
@@ -1511,7 +1531,7 @@
   transition: opacity 0.8s ease;
 }
 
-/* Đường nét ánh vàng mảnh phác họa đường viền chiếc rương khi hạt sáng hội tụ */
+/* Đường nét kiến trúc ánh vàng kép phác họa chiếc rương (thuần vector, không cần SVG blur filter) */
 .chest-rim-trace {
   opacity: 0;
   pointer-events: none;
@@ -1525,6 +1545,10 @@
   stroke-linejoin: round;
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
+}
+
+.chest-rim-trace__halo {
+  opacity: 0.24;
 }
 
 .hasp-glint {
@@ -1614,15 +1638,31 @@
   transform: rotate(9.5deg) translate(4px, -24px);
 }
 
-.chest-open-aura,
-.chest-inner-glow {
+/* Toàn bộ hệ ánh sáng cuối cùng của chiếc rương (đồng bộ 1:1 trong SVG, cố định & cân đối) */
+.chest-open-light,
+.chest-inner-glow,
+.chest-rim-bounce {
   opacity: 0;
-  transition: opacity 1.15s var(--ease-out);
+  transition: opacity 1.25s var(--ease-out);
 }
 
-.finale-scene.is-chest-open .chest-open-aura,
-.finale-scene.is-chest-open .chest-inner-glow {
+.chest-open-spill {
+  mix-blend-mode: screen;
+}
+
+.finale-scene.is-chest-open .chest-open-light,
+.finale-scene.is-chest-open .chest-inner-glow,
+.finale-scene.is-chest-open .chest-rim-bounce {
   opacity: 1;
+}
+
+.finale-scene.is-chest-open .chest-open-beams {
+  animation: chest-beam-steady 5.4s ease-in-out 1.25s infinite;
+}
+
+@keyframes chest-beam-steady {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.91; }
 }
 
 /* Phụ đề tường thuật ở chân sân khấu trước khi hiện thẻ lưu chiểu */
@@ -1653,7 +1693,7 @@
 
 /* Bố cục Epilogue trên máy tính: Rương mở rực sáng bên trái, phiếu lưu chiểu bên phải */
 @media (min-width: 960px) {
-  .finale-scene.is-epilogue {
+  .finale-scene.is-epilogue .finale-scroll {
     flex-direction: row;
     align-items: center;
     justify-content: center;
@@ -1669,16 +1709,18 @@
 }
 
 @media (max-width: 959px) {
-  .finale-scene.is-epilogue {
+  .finale-scene.is-epilogue .finale-scroll {
     justify-content: flex-start;
     gap: 10px;
-    padding: calc(env(safe-area-inset-top, 0px) + 50px) 14px calc(env(safe-area-inset-bottom, 0px) + 18px);
+    padding: calc(env(safe-area-inset-top, 0px) + 52px) 14px calc(env(safe-area-inset-bottom, 0px) + 18px);
+    overflow-x: hidden;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   .finale-scene.is-epilogue .finale-stage-wrap {
     width: min(94vw, 420px);
-    height: clamp(205px, 34svh, 296px);
+    height: clamp(210px, 35svh, 304px);
     flex-shrink: 0;
   }
 }
@@ -1847,10 +1889,12 @@
   .padlock-shackle,
   .pink-padlock,
   .chest-lid,
-  .chest-open-aura,
+  .chest-open-light,
   .chest-inner-glow,
+  .chest-rim-bounce,
   .finale-card {
     transition-duration: 0.01ms !important;
+    animation: none !important;
   }
 }
 

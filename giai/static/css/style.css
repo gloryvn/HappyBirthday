@@ -35,7 +35,8 @@ button, input {
   height: 100dvh;
   overflow: hidden;
   background:
-    radial-gradient(88% 78% at 52% 46%, #191510 0%, #0f0d0a 54%, #080706 100%);
+    radial-gradient(62% 52% at 50% 24%, rgba(56, 42, 26, 0.46) 0%, rgba(28, 22, 16, 0.24) 44%, rgba(8, 7, 6, 0) 76%),
+    radial-gradient(88% 78% at 52% 46%, #1f1912 0%, #110e0b 54%, #080706 100%);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -52,19 +53,20 @@ button, input {
 .dust { z-index: var(--z-ambient); }
 .fx { z-index: var(--z-fx); }
 
-/* Quầng sáng đèn bàn tungsten ấm rất nhẹ phía sau quyển sách */
+/* Quầng sáng đèn bàn tungsten đa tầng ấm áp phía sau quyển sách */
 .glow {
   position: absolute;
   left: 50%;
-  top: 48%;
-  width: 108vmin;
-  height: 108vmin;
+  top: 47%;
+  width: 118vmin;
+  height: 118vmin;
   transform: translate(-50%, -50%);
   background: radial-gradient(
     closest-side,
-    rgba(216, 182, 128, 0.11) 0%,
-    rgba(168, 134, 86, 0.035) 50%,
-    rgba(0, 0, 0, 0) 76%
+    rgba(244, 210, 150, 0.22) 0%,
+    rgba(216, 174, 110, 0.105) 36%,
+    rgba(168, 126, 74, 0.036) 62%,
+    rgba(0, 0, 0, 0) 84%
   );
   pointer-events: none;
   z-index: var(--z-ambient);
@@ -72,34 +74,83 @@ button, input {
   transition: opacity 0.9s ease;
 }
 
+.glow::before {
+  content: "";
+  position: absolute;
+  inset: 14%;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 234, 192, 0.22) 0%,
+    rgba(234, 192, 128, 0.09) 46%,
+    rgba(200, 154, 92, 0) 78%
+  );
+  animation: lamp-breathe 7.8s ease-in-out infinite;
+}
+
+.glow::after {
+  content: "";
+  position: absolute;
+  inset: -12% -18% 8%;
+  background:
+    radial-gradient(38% 34% at 24% 30%, rgba(236, 198, 138, 0.085) 0%, rgba(236, 198, 138, 0) 72%),
+    radial-gradient(36% 32% at 76% 36%, rgba(228, 184, 126, 0.075) 0%, rgba(228, 184, 126, 0) 72%);
+  opacity: 0.9;
+  animation: lamp-breathe 10.4s ease-in-out 2.2s infinite;
+}
+
+@keyframes lamp-breathe {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
 .theater.is-scene-active .glow {
-  opacity: 0.25;
+  opacity: 0.22;
 }
 
 .theater.is-scene-active .projector-beam {
   opacity: 0;
 }
 
-/* Luồng sáng mảnh từ phía trên cao như đèn chiếu phòng trưng bày */
+/* Luồng ánh đèn phòng trưng bày mềm mại từ trên cao chiếu xuống quyển sách (mờ mượt 2 biên, không cạnh gắt) */
 .projector-beam {
   position: absolute;
   left: 50%;
   top: -14%;
-  width: 90vmin;
+  width: 104vmin;
   height: 118vh;
   transform: translateX(-50%);
   transform-origin: 50% 0%;
   background: linear-gradient(
     180deg,
-    rgba(244, 222, 184, 0.065) 0%,
-    rgba(228, 198, 152, 0.018) 56%,
+    rgba(255, 236, 198, 0.145) 0%,
+    rgba(240, 208, 154, 0.072) 34%,
+    rgba(218, 182, 128, 0.022) 66%,
     rgba(0, 0, 0, 0) 100%
   );
-  clip-path: polygon(38% 0%, 62% 0%, 96% 100%, 4% 100%);
+  -webkit-mask-image:
+    radial-gradient(56% 96% at 50% 6%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.72) 48%, rgba(0, 0, 0, 0) 88%);
+  mask-image:
+    radial-gradient(56% 96% at 50% 6%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.72) 48%, rgba(0, 0, 0, 0) 88%);
   pointer-events: none;
   z-index: 2;
   will-change: transform, opacity;
   transition: opacity 0.9s var(--ease-out);
+}
+
+.projector-beam::before {
+  content: "";
+  position: absolute;
+  inset: 0 18%;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 244, 214, 0.15) 0%,
+    rgba(244, 214, 162, 0.055) 42%,
+    rgba(244, 214, 162, 0) 82%
+  );
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 32%, #000 68%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 32%, #000 68%, transparent 100%);
+  animation: lamp-breathe 9.2s ease-in-out 1.1s infinite;
 }
 
 .grain {
@@ -142,7 +193,6 @@ button, input {
 .viewport.is-dragging { cursor: grabbing; }
 .viewport.is-finale-dissolving {
   transition: none;
-  will-change: filter, opacity;
   pointer-events: none;
 }
 .viewport.is-dissolved,
@@ -542,29 +592,33 @@ button, input {
   background: linear-gradient(270deg, rgba(16, 10, 6, 0.42) 0%, rgba(16, 10, 6, 0.15) 40%, rgba(0, 0, 0, 0.44) 100%);
 }
 
-/* Khe sáng vàng ấm tỏa ra dọc gáy sách khi quyển sách bắt đầu tan thành ánh sáng */
+/* Khe sáng vàng ấm tỏa ra dọc gáy sách khi quyển sách bắt đầu tan thành ánh sáng (thuần GPU, không blur filter) */
 .gutter::after {
   content: "";
   position: absolute;
-  inset: -6% 0;
+  top: -8%;
+  bottom: -8%;
+  left: 50%;
+  width: 72px;
+  transform: translateX(-50%);
   opacity: 0;
   background: radial-gradient(
     ellipse at 50% 50%,
-    rgba(255, 240, 196, 0.96) 0%,
-    rgba(232, 184, 114, 0.56) 42%,
+    rgba(255, 246, 212, 0.92) 0%,
+    rgba(244, 204, 134, 0.54) 24%,
+    rgba(224, 170, 96, 0.18) 52%,
     rgba(220, 164, 92, 0) 78%
   );
-  filter: blur(6px);
   transition: opacity 0.85s var(--ease-out);
 }
 
 .book.is-awakening .gutter::after {
-  opacity: 1;
+  opacity: var(--dissolve-spine, 0.85);
 }
 
 .book.is-awakening .book-shadow {
-  opacity: 0.48;
-  transition: opacity 1.4s var(--ease-out);
+  opacity: 0.45;
+  transition: opacity 0.9s var(--ease-out);
 }
 
 .book.is-awakening .page::after {
@@ -572,19 +626,42 @@ button, input {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  opacity: var(--dissolve-warm, 0);
   background: radial-gradient(
-    90% 80% at 50% 50%,
-    rgba(255, 232, 174, 0.14) 0%,
-    rgba(218, 172, 102, 0.06) 55%,
-    rgba(218, 172, 102, 0) 100%
+    96% 88% at 50% 48%,
+    rgba(255, 236, 184, 0.28) 0%,
+    rgba(228, 178, 108, 0.18) 52%,
+    rgba(196, 136, 68, 0.08) 100%
   );
-  animation: book-awaken-glow 1.3s var(--ease-out) forwards;
+  transition: opacity 0.35s ease;
 }
 
-@keyframes book-awaken-glow {
-  0% { opacity: 0; }
-  55% { opacity: 1; }
-  100% { opacity: 0.82; }
+/* Các tầng tan biến thuần GPU cho từng cấu kiện của quyển sách: chữ -> bìa vải & xấp giấy -> mặt giấy */
+.book.is-finale-dissolving {
+  will-change: opacity;
+}
+
+.book.is-finale-dissolving .board,
+.book.is-finale-dissolving .stack {
+  opacity: calc(1 - var(--dissolve-edge, 0));
+  transition: none;
+}
+
+.book.is-finale-dissolving .book-shadow {
+  opacity: calc(0.45 * (1 - var(--dissolve-edge, 0)));
+  transition: none;
+}
+
+.book.is-finale-dissolving .pg-body,
+.book.is-finale-dissolving .pg-head,
+.book.is-finale-dissolving .pg-foot {
+  opacity: calc(1 - var(--dissolve-ink, 0));
+  transform: translate3d(0, calc(var(--dissolve-ink, 0) * -10px), 0);
+  transition: none;
+}
+
+.book.is-finale-dissolving .page::after {
+  transition: none;
 }
 
 /* ==========================================================================

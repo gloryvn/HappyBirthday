@@ -985,6 +985,12 @@
     const t = now / 1000;
     lastFrame = now;
 
+    // Khi sách đã tan biến hoặc khuất sau cảnh đặc biệt, bỏ qua cập nhật DOM 3D để tiết kiệm GPU điện thoại
+    if (el.viewport.classList.contains("is-dissolved") || el.viewport.classList.contains("is-behind")) {
+      requestAnimationFrame(renderLoop);
+      return;
+    }
+
     // 1. Tính mục tiêu camera tức thời theo lực kéo tờ giấy / lướt trang
     let leafLift = 0;
     if (leafSt.active && bookMode === "open") {
@@ -1325,6 +1331,7 @@
 
   async function clearChapterScene() {
     setCornerReplay(null);
+    FX.setAmbientPaused?.(false);
     el.sceneRoot.classList.remove("is-active");
     el.theater.classList.remove("is-scene-active");
     await sleep(660);
@@ -1505,14 +1512,24 @@
   /* ========================================================================
      Chương 5 -> Quyển sách tan thành ánh sáng hội tụ, lộ diện chiếc rương & mở khóa 333
      ======================================================================== */
+  let lastBookMaskKey = "";
+
   function clearViewportDissolveMask() {
+    lastBookMaskKey = "";
     el.viewport.classList.remove("is-finale-dissolving");
     el.viewport.style.maskImage = "";
     el.viewport.style.webkitMaskImage = "";
     el.viewport.style.filter = "";
     el.viewport.style.opacity = "";
-    const dispEl = document.getElementById("book-disp-map");
-    if (dispEl) dispEl.setAttribute("scale", "0");
+
+    el.book.classList.remove("is-finale-dissolving");
+    el.book.style.maskImage = "";
+    el.book.style.webkitMaskImage = "";
+    el.book.style.opacity = "";
+    el.book.style.removeProperty("--dissolve-ink");
+    el.book.style.removeProperty("--dissolve-edge");
+    el.book.style.removeProperty("--dissolve-warm");
+    el.book.style.removeProperty("--dissolve-spine");
   }
 
   function finaleBookLiftShot(progress = 0) {
@@ -1523,11 +1540,11 @@
     const p = clamp(progress, 0, 1);
     return {
       x: 0,
-      y: (isMobile() ? 8 : 6) - p * 22,
-      scale: baseScale * (1 - p * 0.04),
-      rx: 15 + p * 10,
-      ry: -2.5 + p * 4.5,
-      rz: -p * 1.1,
+      y: (isMobile() ? 8 : 6) - p * 24,
+      scale: baseScale * (1 - p * 0.055),
+      rx: 14 + p * 9,
+      ry: -2.2 + p * 4.2,
+      rz: -p * 1.0,
     };
   }
 
@@ -1565,6 +1582,7 @@
     el.viewport.classList.remove("is-dissolved", "is-behind");
     el.book.classList.remove("is-closed", "is-back-closed");
     el.book.classList.add("is-awakening");
+    el.book.style.setProperty("--dissolve-spine", "0.55");
     setCamTarget(finaleBookLiftShot(0), { omega: 3.2, zeta: 0.94 });
 
     SFX.finaleWindup();
@@ -1578,14 +1596,17 @@
       clearViewportDissolveMask();
       el.viewport.classList.add("is-dissolved");
       el.book.classList.remove("is-awakening");
+      FX.setAmbientPaused?.(true);
     };
 
-    // Tan biến hữu cơ mềm từ viền ngoài trang sách co dần vào tâm gáy (kết hợp vi nhiễu thớ giấy)
-    const applyBookDissolveFrame = (p, cx, cy, rx, ry) => {
+    // Tan biến đa tầng thuần GPU (không SVG displacement / blur filter): chữ nhấc lên -> bìa & xấp giấy mờ -> mặt giấy co mềm vào gáy sáng
+    const applyBookDissolveFrame = (p) => {
       if (gen !== runGen) return;
       if (p <= 0.001) {
         clearViewportDissolveMask();
         el.viewport.classList.remove("is-dissolved", "is-behind");
+        el.book.classList.add("is-awakening");
+        el.book.style.setProperty("--dissolve-spine", "0.68");
         setCamTarget(finaleBookLiftShot(0), { omega: 3.2, zeta: 0.94 });
         return;
       }
@@ -1595,39 +1616,46 @@
       }
       el.viewport.classList.remove("is-dissolved", "is-behind");
       el.viewport.classList.add("is-finale-dissolving");
+      el.book.classList.add("is-awakening", "is-finale-dissolving");
 
-      const outerRx = Math.max(8, rx);
-      const outerRy = Math.max(8, ry);
-      const maskVal = `radial-gradient(${outerRx.toFixed(1)}px ${outerRy.toFixed(1)}px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 34%, rgba(0,0,0,0.44) 68%, rgba(0,0,0,0) 100%)`;
-      el.viewport.style.maskImage = maskVal;
-      el.viewport.style.webkitMaskImage = maskVal;
+      const inkP = clamp((p - 0.02) / 0.52, 0, 1);
+      const edgeP = clamp(p / 0.44, 0, 1);
+      const warmP = Math.sin(clamp(p, 0, 1) * Math.PI) * 0.92;
+      const spineP = clamp(0.68 + Math.sin(clamp(p / 0.86, 0, 1) * Math.PI) * 0.42, 0, 1);
 
-      // Nhiễu xé mềm biên giấy tăng dần theo tiến trình tan biến (giữ sắc giấy ngà ấm, không cháy trắng)
-      const dispEl = document.getElementById("book-disp-map");
-      if (dispEl) {
-        const dispScale = Math.pow(p, 1.35) * 44;
-        dispEl.setAttribute("scale", dispScale.toFixed(1));
+      el.book.style.setProperty("--dissolve-ink", inkP.toFixed(3));
+      el.book.style.setProperty("--dissolve-edge", edgeP.toFixed(3));
+      el.book.style.setProperty("--dissolve-warm", warmP.toFixed(3));
+      el.book.style.setProperty("--dissolve-spine", spineP.toFixed(3));
+
+      // Mặt nạ thu dần vào trục gáy sáng trực tiếp trên .book (nhẹ hơn toàn màn hình, thuần GPU)
+      const maskP = Math.pow(clamp(p, 0, 1), 0.92);
+      const rxPct = Math.round((118 - maskP * 112) * 2) / 2;
+      const ryPct = Math.round((124 - maskP * 108) * 2) / 2;
+      const cyPct = Math.round((50 - maskP * 4) * 2) / 2;
+      const maskKey = `${rxPct}|${ryPct}|${cyPct}`;
+      if (maskKey !== lastBookMaskKey) {
+        lastBookMaskKey = maskKey;
+        const maskVal = `radial-gradient(ellipse ${rxPct}% ${ryPct}% at 50% ${cyPct}%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 34%, rgba(0,0,0,0.4) 68%, rgba(0,0,0,0) 100%)`;
+        el.book.style.maskImage = maskVal;
+        el.book.style.webkitMaskImage = maskVal;
       }
-      const warmSepia = (0.34 * p).toFixed(3);
-      const gentleBright = (1.0 - 0.10 * p + 0.05 * Math.sin(p * Math.PI)).toFixed(3);
-      const softBlur = p > 0.35 ? ((p - 0.35) / 0.65) * 2.8 : 0;
-      const filterParts = [];
-      if (dispEl && p > 0.03) filterParts.push("url(#book-organic-dissolve)");
-      filterParts.push(`sepia(${warmSepia})`, `brightness(${gentleBright})`);
-      if (softBlur > 0.06) filterParts.push(`blur(${softBlur.toFixed(2)}px)`);
-      el.viewport.style.filter = filterParts.join(" ");
-      el.viewport.style.opacity = p > 0.72 ? clamp(1 - (p - 0.72) / 0.28, 0, 1).toFixed(3) : "1";
+
+      const bookOp = p > 0.66 ? clamp(1 - (p - 0.66) / 0.34, 0, 1) : 1;
+      el.book.style.opacity = bookOp.toFixed(3);
 
       setCamTarget(finaleBookLiftShot(p), { omega: 2.9, zeta: 0.95 });
     };
 
     const prepareBookForReplay = () => {
       if (gen !== runGen) return;
+      FX.setAmbientPaused?.(false);
       bookMode = "transition";
       setSpreadPages(20, 21);
       clearViewportDissolveMask();
       el.book.classList.remove("is-closed", "is-back-closed");
       el.book.classList.add("is-awakening");
+      el.book.style.setProperty("--dissolve-spine", "0.55");
       el.viewport.classList.remove("is-dissolved", "is-behind");
       snapCam(finaleBookLiftShot(0));
       SFX.finaleWindup();
@@ -1643,6 +1671,7 @@
       onAdmire: (admiring) => {
         clearViewportDissolveMask();
         el.book.classList.remove("is-awakening");
+        FX.setAmbientPaused?.(!admiring);
         if (admiring) {
           el.book.classList.add("is-closed", "is-back-closed");
           bookMode = "closed-back";

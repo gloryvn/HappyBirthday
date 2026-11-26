@@ -2094,487 +2094,517 @@ window.GiaiScenes = (() => {
     const STEP_Y = 14;
     const WIN_CY = 88.5;
     const BASE_VIEW = [0, 0, 800, 620];
-    const INTRO_VIEW = [132, 66, 560, 434];
     const LOCK_VIEW = [204, 286, 212, 165];
-    const EPILOGUE_VIEW = [0, -10, 800, 620];
+    const EPILOGUE_VIEW = [0, -44, 800, 610];
+
+    const TRACE_PATHS_DEF = [
+      { w: 1.65, d: "M138,205 Q134,199 144,194 L309,129 Q320,125 334,128 L657,201 Q669,204 662,211 L497,294 Q487,299 472,295 L145,212 Q139,209 138,205 Z" },
+      { w: 1.25, d: "M136,235 L472,324 Q486,328 499,321 L661,237" },
+      { w: 1.35, d: "M138,225 L140,340 Q140,356 153,360 L468,447 Q485,451 496,439 L644,356 Q655,350 656,336 L660,224" },
+      { w: 1.05, d: "M485,314 L485,442" },
+      { w: 1.15, d: "M178,228 C238,202 274,182 332,162 C376,147 412,158 466,176 C516,192 558,195 614,187" },
+      { w: 1.0,  d: "M274,190 C304,205 335,228 378,256 C408,275 436,282 480,285" },
+      { w: 1.15, d: "M294,252 L324,259 L318,284 Q309,296 299,282 Z" },
+      { w: 1.4,  tx: 256, ty: 300, sc: 0.95, d: "M23,54 L23,37 C23,12 83,12 83,37 L83,55 M12,67 Q12,50 27,50 Q36,50 40,56 Q54,60 68,56 Q72,50 81,50 Q96,50 96,67 L96,112 Q96,131 76,131 L32,131 Q12,131 12,112 Z" },
+    ];
+
+    const buildTraceMarkup = (isHalo) => TRACE_PATHS_DEF.map((item) => {
+      const tf = item.tx != null ? ` transform="translate(${item.tx}, ${item.ty}) scale(${item.sc})"` : "";
+      const sw = isHalo ? (item.w * 3.2).toFixed(2) : item.w.toFixed(2);
+      return `<path pathLength="100" stroke-width="${sw}"${tf} d="${item.d}"/>`;
+    }).join("");
 
     root.innerHTML = `
       <div class="scene-view finale-scene" id="finale-scene">
-        <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
-          <defs>
-            <filter id="book-organic-dissolve" x="-15%" y="-15%" width="130%" height="130%">
-              <feTurbulence type="fractalNoise" baseFrequency="0.015 0.02" numOctaves="2" seed="11" result="noise"/>
-              <feDisplacementMap id="book-disp-map" in="SourceGraphic" in2="noise" scale="0" xChannelSelector="R" yChannelSelector="G"/>
-            </filter>
-          </defs>
-        </svg>
         <div class="finale-backdrop" id="finale-backdrop" aria-hidden="true"></div>
         <div class="finale-letterbox finale-letterbox--top" aria-hidden="true"></div>
         <div class="finale-letterbox finale-letterbox--bottom" aria-hidden="true"></div>
 
         <canvas class="finale-cv finale-cv--back" id="finale-cv-back" aria-hidden="true"></canvas>
 
-        <div class="finale-stage-wrap" id="finale-stage-wrap">
-          <svg
-            id="finale-chest-svg"
-            class="finale-chest-svg"
-            viewBox="0 0 800 620"
-            preserveAspectRatio="xMidYMid meet"
-            role="img"
-            aria-label="Chiếc rương hoa hạnh nhân được khóa bằng ổ khóa hồng mã số ${esc(targetDigits.join(""))}"
-          >
-            <defs>
-              <radialGradient id="fin-floor-shadow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#020101" stop-opacity="0.92"/>
-                <stop offset="52%" stop-color="#070504" stop-opacity="0.52"/>
-                <stop offset="100%" stop-color="#070504" stop-opacity="0"/>
-              </radialGradient>
+        <div class="finale-scroll" id="finale-scroll">
+          <div class="finale-stage-wrap" id="finale-stage-wrap">
+            <svg
+              id="finale-chest-svg"
+              class="finale-chest-svg"
+              viewBox="0 0 800 620"
+              preserveAspectRatio="xMidYMid meet"
+              role="img"
+              aria-label="Chiếc rương hoa hạnh nhân được khóa bằng ổ khóa hồng mã số ${esc(targetDigits.join(""))}"
+            >
+              <defs>
+                <radialGradient id="fin-floor-shadow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#020101" stop-opacity="0.92"/>
+                  <stop offset="52%" stop-color="#070504" stop-opacity="0.54"/>
+                  <stop offset="100%" stop-color="#070504" stop-opacity="0"/>
+                </radialGradient>
 
-              <radialGradient id="fin-table-pool" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#d8b581" stop-opacity="0.16"/>
-                <stop offset="48%" stop-color="#8c673c" stop-opacity="0.06"/>
-                <stop offset="100%" stop-color="#090807" stop-opacity="0"/>
-              </radialGradient>
+                <radialGradient id="fin-table-pool" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#d8b581" stop-opacity="0.16"/>
+                  <stop offset="48%" stop-color="#8c673c" stop-opacity="0.06"/>
+                  <stop offset="100%" stop-color="#090807" stop-opacity="0"/>
+                </radialGradient>
 
-              <linearGradient id="fin-lid-sheen" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#fff8e8" stop-opacity="0"/>
-                <stop offset="48%" stop-color="#fff8e8" stop-opacity="0.34"/>
-                <stop offset="100%" stop-color="#fff8e8" stop-opacity="0"/>
-              </linearGradient>
+                <radialGradient id="fin-table-open-glow" cx="50%" cy="48%" r="50%">
+                  <stop offset="0%" stop-color="#ffd98c" stop-opacity="0.24"/>
+                  <stop offset="46%" stop-color="#d99a54" stop-opacity="0.09"/>
+                  <stop offset="100%" stop-color="#090807" stop-opacity="0"/>
+                </radialGradient>
 
-              <linearGradient id="fin-under-bounce" x1="0%" y1="100%" x2="0%" y2="0%">
-                <stop offset="0%" stop-color="#ffd585" stop-opacity="0.65"/>
-                <stop offset="100%" stop-color="#ffd585" stop-opacity="0"/>
-              </linearGradient>
+                <!-- Quầng sáng nền mềm cố định sau lưng chiếc rương khi mở nắp (không cần feGaussianBlur) -->
+                <radialGradient id="fin-chest-back-halo" cx="50%" cy="54%" r="50%">
+                  <stop offset="0%" stop-color="#fff1ca" stop-opacity="0.48"/>
+                  <stop offset="28%" stop-color="#f7ca7c" stop-opacity="0.26"/>
+                  <stop offset="60%" stop-color="#d8906c" stop-opacity="0.09"/>
+                  <stop offset="100%" stop-color="#c47a58" stop-opacity="0"/>
+                </radialGradient>
 
-              <linearGradient id="fin-tin-front" x1="0%" y1="0%" x2="96%" y2="100%">
-                <stop offset="0%" stop-color="#271d17"/>
-                <stop offset="44%" stop-color="#150f0c"/>
-                <stop offset="86%" stop-color="#0e0a08"/>
-                <stop offset="100%" stop-color="#2c1f16"/>
-              </linearGradient>
+                <!-- Ánh sáng vàng ấm bên trong lòng rương (đồng tâm tuyệt đối với miệng rương) -->
+                <radialGradient id="fin-inner-glow-grad" cx="50%" cy="56%" r="56%">
+                  <stop offset="0%" stop-color="#fffdf0" stop-opacity="1"/>
+                  <stop offset="32%" stop-color="#ffe194" stop-opacity="0.96"/>
+                  <stop offset="68%" stop-color="#eaa45a" stop-opacity="0.64"/>
+                  <stop offset="100%" stop-color="#b86b34" stop-opacity="0.16"/>
+                </radialGradient>
 
-              <linearGradient id="fin-corner-gleam" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#4e3726" stop-opacity="0"/>
-                <stop offset="42%" stop-color="#8b6647" stop-opacity="0.34"/>
-                <stop offset="68%" stop-color="#d4a77a" stop-opacity="0.22"/>
-                <stop offset="100%" stop-color="#4e3726" stop-opacity="0"/>
-              </linearGradient>
+                <!-- Luồng sáng tỏa lên cân đối từ miệng rương, mờ mềm cả hai mép ngang (0 cạnh cứng!) -->
+                <linearGradient id="fin-plume-horiz" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#ffdf90" stop-opacity="0"/>
+                  <stop offset="16%" stop-color="#ffe49e" stop-opacity="0.28"/>
+                  <stop offset="36%" stop-color="#fff1c4" stop-opacity="0.56"/>
+                  <stop offset="50%" stop-color="#fff8df" stop-opacity="0.68"/>
+                  <stop offset="64%" stop-color="#fff1c4" stop-opacity="0.56"/>
+                  <stop offset="84%" stop-color="#ffe49e" stop-opacity="0.28"/>
+                  <stop offset="100%" stop-color="#ffdf90" stop-opacity="0"/>
+                </linearGradient>
 
-              <linearGradient id="fin-tin-side" x1="0%" y1="10%" x2="100%" y2="90%">
-                <stop offset="0%" stop-color="#160f0b"/>
-                <stop offset="38%" stop-color="#5d422d"/>
-                <stop offset="72%" stop-color="#2e2016"/>
-                <stop offset="100%" stop-color="#120c08"/>
-              </linearGradient>
+                <!-- Tia sáng thể tích mềm hai bên kiểu hình chuông (không vệt kẻ cứng) -->
+                <linearGradient id="fin-shaft-horiz" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#ffe6a2" stop-opacity="0"/>
+                  <stop offset="28%" stop-color="#fff2c6" stop-opacity="0.22"/>
+                  <stop offset="50%" stop-color="#fffbeb" stop-opacity="0.46"/>
+                  <stop offset="72%" stop-color="#fff2c6" stop-opacity="0.22"/>
+                  <stop offset="100%" stop-color="#ffe6a2" stop-opacity="0"/>
+                </linearGradient>
 
-              <linearGradient id="fin-lip-shadow" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#050302" stop-opacity="0.72"/>
-                <stop offset="100%" stop-color="#050302" stop-opacity="0"/>
-              </linearGradient>
+                <!-- Mặt nạ đứng mềm từ lòng rương (y=295) tan dần lên trên (y=-34) & thu êm hai bên -->
+                <linearGradient id="fin-plume-vert-mask" gradientUnits="userSpaceOnUse" x1="400" y1="296" x2="400" y2="-34">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+                  <stop offset="28%" stop-color="#ffffff" stop-opacity="0.86"/>
+                  <stop offset="58%" stop-color="#ffffff" stop-opacity="0.34"/>
+                  <stop offset="84%" stop-color="#ffffff" stop-opacity="0.07"/>
+                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+                </linearGradient>
+                <mask id="fin-plume-mask" maskUnits="userSpaceOnUse" x="120" y="-40" width="560" height="360">
+                  <rect x="120" y="-40" width="560" height="360" fill="url(#fin-plume-vert-mask)"/>
+                </mask>
 
-              <linearGradient id="fin-inner-cavity" x1="16%" y1="0%" x2="84%" y2="100%">
-                <stop offset="0%" stop-color="#25160b"/>
-                <stop offset="50%" stop-color="#764b25"/>
-                <stop offset="100%" stop-color="#1c1008"/>
-              </linearGradient>
+                <!-- Phản quang mềm ôm khe hở giữa mép rương & nắp mở -->
+                <radialGradient id="fin-gap-spill" cx="50%" cy="52%" r="50%">
+                  <stop offset="0%" stop-color="#fff7de" stop-opacity="0.34"/>
+                  <stop offset="44%" stop-color="#ffd580" stop-opacity="0.14"/>
+                  <stop offset="100%" stop-color="#f2ad68" stop-opacity="0"/>
+                </radialGradient>
 
-              <radialGradient id="fin-chest-glow" cx="50%" cy="76%" r="58%">
-                <stop offset="0%" stop-color="#fff8e0" stop-opacity="1"/>
-                <stop offset="28%" stop-color="#ffd079" stop-opacity="0.86"/>
-                <stop offset="58%" stop-color="#e3827f" stop-opacity="0.36"/>
-                <stop offset="100%" stop-color="#f4b678" stop-opacity="0"/>
-              </radialGradient>
+                <!-- Đường viền ánh vàng bắt sáng dọc gờ trước thân rương khi mở nắp -->
+                <linearGradient id="fin-rim-bounce" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#ffe29e" stop-opacity="0.25"/>
+                  <stop offset="38%" stop-color="#fff8dc" stop-opacity="0.92"/>
+                  <stop offset="68%" stop-color="#ffe49e" stop-opacity="0.82"/>
+                  <stop offset="100%" stop-color="#ffcf7d" stop-opacity="0.2"/>
+                </linearGradient>
 
-              <linearGradient id="fin-lid-teal" x1="8%" y1="0%" x2="92%" y2="100%">
-                <stop offset="0%" stop-color="#5fa1b3"/>
-                <stop offset="32%" stop-color="#408498"/>
-                <stop offset="68%" stop-color="#2a6276"/>
-                <stop offset="100%" stop-color="#1b4657"/>
-              </linearGradient>
+                <!-- Bóng đổ mềm của ổ khóa hồng bằng gradient thuần (thay feGaussianBlur) -->
+                <radialGradient id="fin-lock-shadow-grad" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#000000" stop-opacity="0.54"/>
+                  <stop offset="56%" stop-color="#000000" stop-opacity="0.26"/>
+                  <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+                </radialGradient>
 
-              <linearGradient id="fin-lid-skirt" x1="0%" y1="0%" x2="100%" y2="20%">
-                <stop offset="0%" stop-color="#1c4a5c"/>
-                <stop offset="44%" stop-color="#31758b"/>
-                <stop offset="74%" stop-color="#4b97ae"/>
-                <stop offset="100%" stop-color="#173e4d"/>
-              </linearGradient>
+                <linearGradient id="fin-lid-sheen" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#fff8e8" stop-opacity="0"/>
+                  <stop offset="48%" stop-color="#fff8e8" stop-opacity="0.34"/>
+                  <stop offset="100%" stop-color="#fff8e8" stop-opacity="0"/>
+                </linearGradient>
 
-              <linearGradient id="fin-chrome" x1="12%" y1="0%" x2="88%" y2="100%">
-                <stop offset="0%" stop-color="#ffffff"/>
-                <stop offset="28%" stop-color="#dde2e9"/>
-                <stop offset="62%" stop-color="#96a0ab"/>
-                <stop offset="86%" stop-color="#dfe4eb"/>
-                <stop offset="100%" stop-color="#69717a"/>
-              </linearGradient>
+                <linearGradient id="fin-under-bounce" x1="0%" y1="100%" x2="0%" y2="0%">
+                  <stop offset="0%" stop-color="#ffd989" stop-opacity="0.72"/>
+                  <stop offset="60%" stop-color="#ffd07b" stop-opacity="0.26"/>
+                  <stop offset="100%" stop-color="#ffd585" stop-opacity="0"/>
+                </linearGradient>
 
-              <linearGradient id="fin-chrome-dark" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#7c848e"/>
-                <stop offset="100%" stop-color="#383d44"/>
-              </linearGradient>
+                <linearGradient id="fin-tin-front" x1="0%" y1="0%" x2="96%" y2="100%">
+                  <stop offset="0%" stop-color="#271d17"/>
+                  <stop offset="44%" stop-color="#150f0c"/>
+                  <stop offset="86%" stop-color="#0e0a08"/>
+                  <stop offset="100%" stop-color="#2c1f16"/>
+                </linearGradient>
 
-              <linearGradient id="fin-pink-body" x1="16%" y1="4%" x2="86%" y2="96%">
-                <stop offset="0%" stop-color="#ffe7f2"/>
-                <stop offset="28%" stop-color="#fbc4dd"/>
-                <stop offset="70%" stop-color="#ef9ec3"/>
-                <stop offset="100%" stop-color="#cc6f9b"/>
-              </linearGradient>
+                <linearGradient id="fin-corner-gleam" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#4e3726" stop-opacity="0"/>
+                  <stop offset="42%" stop-color="#8b6647" stop-opacity="0.34"/>
+                  <stop offset="68%" stop-color="#d4a77a" stop-opacity="0.22"/>
+                  <stop offset="100%" stop-color="#4e3726" stop-opacity="0"/>
+                </linearGradient>
 
-              <radialGradient id="fin-pink-sheen" cx="40%" cy="32%" r="60%">
-                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.45"/>
-                <stop offset="60%" stop-color="#ffd9ea" stop-opacity="0.1"/>
-                <stop offset="100%" stop-color="#b85b86" stop-opacity="0.22"/>
-              </radialGradient>
+                <linearGradient id="fin-tin-side" x1="0%" y1="10%" x2="100%" y2="90%">
+                  <stop offset="0%" stop-color="#160f0b"/>
+                  <stop offset="38%" stop-color="#5d422d"/>
+                  <stop offset="72%" stop-color="#2e2016"/>
+                  <stop offset="100%" stop-color="#120c08"/>
+                </linearGradient>
 
-              <linearGradient id="fin-pink-shackle" x1="0%" y1="0%" x2="100%" y2="85%">
-                <stop offset="0%" stop-color="#ffe4ef"/>
-                <stop offset="40%" stop-color="#f7afd0"/>
-                <stop offset="100%" stop-color="#c66994"/>
-              </linearGradient>
+                <linearGradient id="fin-lip-shadow" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#050302" stop-opacity="0.72"/>
+                  <stop offset="100%" stop-color="#050302" stop-opacity="0"/>
+                </linearGradient>
 
-              <linearGradient id="fin-sky-blue" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#a2e8ff"/>
-                <stop offset="46%" stop-color="#53c4f2"/>
-                <stop offset="100%" stop-color="#248fc3"/>
-              </linearGradient>
+                <linearGradient id="fin-inner-cavity" x1="16%" y1="0%" x2="84%" y2="100%">
+                  <stop offset="0%" stop-color="#25160b"/>
+                  <stop offset="50%" stop-color="#764b25"/>
+                  <stop offset="100%" stop-color="#1c1008"/>
+                </linearGradient>
 
-              <linearGradient id="fin-wheel-cylinder" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#030204" stop-opacity="0.94"/>
-                <stop offset="16%" stop-color="#121015" stop-opacity="0.64"/>
-                <stop offset="36%" stop-color="#ffffff" stop-opacity="0.18"/>
-                <stop offset="50%" stop-color="#000000" stop-opacity="0"/>
-                <stop offset="66%" stop-color="#ffffff" stop-opacity="0.14"/>
-                <stop offset="84%" stop-color="#100e13" stop-opacity="0.68"/>
-                <stop offset="100%" stop-color="#030204" stop-opacity="0.96"/>
-              </linearGradient>
+                <radialGradient id="fin-glint-halo" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#fffcf0" stop-opacity="0.96"/>
+                  <stop offset="45%" stop-color="#ffd686" stop-opacity="0.46"/>
+                  <stop offset="100%" stop-color="#ffd686" stop-opacity="0"/>
+                </radialGradient>
 
-              <linearGradient id="fin-wheel-glint" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#ffe2a8" stop-opacity="0"/>
-                <stop offset="50%" stop-color="#ffe7bc" stop-opacity="0.88"/>
-                <stop offset="100%" stop-color="#ffd5ec" stop-opacity="0"/>
-              </linearGradient>
+                <linearGradient id="fin-lid-teal" x1="8%" y1="0%" x2="92%" y2="100%">
+                  <stop offset="0%" stop-color="#5fa1b3"/>
+                  <stop offset="32%" stop-color="#408498"/>
+                  <stop offset="68%" stop-color="#2a6276"/>
+                  <stop offset="100%" stop-color="#1b4657"/>
+                </linearGradient>
 
-              <linearGradient id="fin-gold-trace" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#fff9e6" stop-opacity="0.96"/>
-                <stop offset="42%" stop-color="#e8c383" stop-opacity="0.92"/>
-                <stop offset="76%" stop-color="#a8dce6" stop-opacity="0.72"/>
-                <stop offset="100%" stop-color="#f7dca4" stop-opacity="0.92"/>
-              </linearGradient>
+                <linearGradient id="fin-lid-skirt" x1="0%" y1="0%" x2="100%" y2="20%">
+                  <stop offset="0%" stop-color="#1c4a5c"/>
+                  <stop offset="44%" stop-color="#31758b"/>
+                  <stop offset="74%" stop-color="#4b97ae"/>
+                  <stop offset="100%" stop-color="#173e4d"/>
+                </linearGradient>
 
-              <filter id="fin-soft-glow" x="-30%" y="-30%" width="160%" height="160%">
-                <feGaussianBlur stdDeviation="8" result="blur"/>
-                <feMerge>
-                  <feMergeNode in="blur"/>
-                  <feMergeNode in="SourceGraphic"/>
-                </feMerge>
-              </filter>
+                <linearGradient id="fin-chrome" x1="12%" y1="0%" x2="88%" y2="100%">
+                  <stop offset="0%" stop-color="#ffffff"/>
+                  <stop offset="28%" stop-color="#dde2e9"/>
+                  <stop offset="62%" stop-color="#96a0ab"/>
+                  <stop offset="86%" stop-color="#dfe4eb"/>
+                  <stop offset="100%" stop-color="#69717a"/>
+                </linearGradient>
 
-              <filter id="fin-trace-glow" x="-20%" y="-20%" width="140%" height="140%">
-                <feGaussianBlur stdDeviation="2.6" result="blur"/>
-                <feMerge>
-                  <feMergeNode in="blur"/>
-                  <feMergeNode in="SourceGraphic"/>
-                </feMerge>
-              </filter>
+                <linearGradient id="fin-chrome-dark" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#7c848e"/>
+                  <stop offset="100%" stop-color="#383d44"/>
+                </linearGradient>
 
-              <clipPath id="fin-lid-top-clip">
-                <path d="M138,205 Q134,199 144,194 L309,129 Q320,125 334,128 L657,201 Q669,204 662,211 L497,294 Q487,299 472,295 L145,212 Q139,209 138,205 Z"/>
-              </clipPath>
+                <linearGradient id="fin-pink-body" x1="16%" y1="4%" x2="86%" y2="96%">
+                  <stop offset="0%" stop-color="#ffe7f2"/>
+                  <stop offset="28%" stop-color="#fbc4dd"/>
+                  <stop offset="70%" stop-color="#ef9ec3"/>
+                  <stop offset="100%" stop-color="#cc6f9b"/>
+                </linearGradient>
 
-              <clipPath id="fin-lid-skirt-clip">
-                <path d="M133,204 Q131,210 144,213 L472,296 Q487,300 499,294 L665,210 L666,232 Q666,237 659,241 L498,324 Q486,330 471,326 L142,240 Q132,237 132,230 Z"/>
-              </clipPath>
+                <radialGradient id="fin-pink-sheen" cx="40%" cy="32%" r="60%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.45"/>
+                  <stop offset="60%" stop-color="#ffd9ea" stop-opacity="0.1"/>
+                  <stop offset="100%" stop-color="#b85b86" stop-opacity="0.22"/>
+                </radialGradient>
 
-              <clipPath id="fin-dial-clip-0"><rect x="48.5" y="70" width="13" height="37" rx="1.6"/></clipPath>
-              <clipPath id="fin-dial-clip-1"><rect x="65.5" y="70" width="13" height="37" rx="1.6"/></clipPath>
-              <clipPath id="fin-dial-clip-2"><rect x="82.5" y="70" width="13" height="37" rx="1.6"/></clipPath>
-            </defs>
+                <linearGradient id="fin-pink-shackle" x1="0%" y1="0%" x2="100%" y2="85%">
+                  <stop offset="0%" stop-color="#ffe4ef"/>
+                  <stop offset="40%" stop-color="#f7afd0"/>
+                  <stop offset="100%" stop-color="#c66994"/>
+                </linearGradient>
 
-            <!-- Quầng sáng phản chiếu nhẹ trên mặt bàn tối & bóng tiếp xúc dưới chiếc rương -->
-            <g id="chest-shadow-group">
-              <ellipse cx="404" cy="410" rx="345" ry="118" transform="rotate(6 404 410)" fill="url(#fin-table-pool)"/>
-              <ellipse cx="406" cy="404" rx="292" ry="98" transform="rotate(6 406 404)" fill="url(#fin-floor-shadow)"/>
-              <ellipse cx="404" cy="398" rx="236" ry="62" transform="rotate(7 404 398)" fill="rgba(0,0,0,0.62)"/>
-            </g>
+                <linearGradient id="fin-sky-blue" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#a2e8ff"/>
+                  <stop offset="46%" stop-color="#53c4f2"/>
+                  <stop offset="100%" stop-color="#248fc3"/>
+                </linearGradient>
 
-            <!-- Nhóm ánh sáng tỏa ra khi nắp rương mở -->
-            <g class="chest-open-aura" id="chest-open-aura">
-              <ellipse cx="402" cy="242" rx="235" ry="132" fill="url(#fin-chest-glow)" filter="url(#fin-soft-glow)"/>
-              <polygon points="210,235 142,46 654,54 584,235" fill="url(#fin-chest-glow)" opacity="0.58"/>
-            </g>
+                <linearGradient id="fin-wheel-cylinder" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#030204" stop-opacity="0.94"/>
+                  <stop offset="16%" stop-color="#121015" stop-opacity="0.64"/>
+                  <stop offset="36%" stop-color="#ffffff" stop-opacity="0.18"/>
+                  <stop offset="50%" stop-color="#000000" stop-opacity="0"/>
+                  <stop offset="66%" stop-color="#ffffff" stop-opacity="0.14"/>
+                  <stop offset="84%" stop-color="#100e13" stop-opacity="0.68"/>
+                  <stop offset="100%" stop-color="#030204" stop-opacity="0.96"/>
+                </linearGradient>
 
-            <!-- Thân rương thiếc đen nâu nhám & cạnh phải ánh đồng -->
-            <g id="chest-base">
-              <!-- Viền thành kép & lòng rương phía trong -->
-              <path d="M140,226 L321,136 L658,214 L486,310 Z" fill="#18100a" stroke="#5c3f24" stroke-width="2"/>
-              <path d="M149,227 L322,141 L648,216 L485,305 Z" fill="url(#fin-inner-cavity)" stroke="#9a6b3d" stroke-width="1"/>
-              <path d="M149,227 L322,141 L648,216 L485,305 Z" fill="url(#fin-chest-glow)" class="chest-inner-glow"/>
+                <linearGradient id="fin-wheel-glint" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#ffe2a8" stop-opacity="0"/>
+                  <stop offset="50%" stop-color="#ffe7bc" stop-opacity="0.88"/>
+                  <stop offset="100%" stop-color="#ffd5ec" stop-opacity="0"/>
+                </linearGradient>
 
-              <!-- Mặt thân rương phía trước -->
-              <path d="M138,225 L485,314 L485,436 Q485,451 468,447 L153,360 Q140,356 140,340 Z" fill="url(#fin-tin-front)"/>
-              <!-- Bóng đổ dưới gờ nắp đè lên thân rương -->
-              <path d="M138,225 L485,314 L485,333 L139,243 Z" fill="url(#fin-lip-shadow)"/>
+                <linearGradient id="fin-gold-trace" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#fff9e6" stop-opacity="0.96"/>
+                  <stop offset="42%" stop-color="#e8c383" stop-opacity="0.92"/>
+                  <stop offset="76%" stop-color="#a8dce6" stop-opacity="0.74"/>
+                  <stop offset="100%" stop-color="#f7dca4" stop-opacity="0.92"/>
+                </linearGradient>
 
-              <!-- Mặt thân bên phải (ánh đồng phản chiếu mềm mại) -->
-              <path d="M485,314 L660,224 L656,336 Q655,350 644,356 L485,445 Q478,448 485,436 Z" fill="url(#fin-tin-side)"/>
-              <path d="M485,314 L660,224 L660,242 L485,332 Z" fill="url(#fin-lip-shadow)"/>
+                <clipPath id="fin-lid-top-clip">
+                  <path d="M138,205 Q134,199 144,194 L309,129 Q320,125 334,128 L657,201 Q669,204 662,211 L497,294 Q487,299 472,295 L145,212 Q139,209 138,205 Z"/>
+                </clipPath>
 
-              <!-- Dải sáng hình trụ ở góc bo đứng phía trước-phải & gờ cuộn đáy hộp thiếc -->
-              <path d="M468,310 L492,312 L492,443 L468,446 Z" fill="url(#fin-corner-gleam)"/>
-              <path d="M142,349 L474,442 Q486,445 496,439 L652,350" stroke="rgba(246,214,174,0.16)" stroke-width="1.6" fill="none"/>
+                <clipPath id="fin-lid-skirt-clip">
+                  <path d="M133,204 Q131,210 144,213 L472,296 Q487,300 499,294 L665,210 L666,232 Q666,237 659,241 L498,324 Q486,330 471,326 L142,240 Q132,237 132,230 Z"/>
+                </clipPath>
 
-              <!-- Bóng đổ mềm của ổ khóa hồng hắt lên mặt trước rương -->
-              <ellipse cx="309" cy="368" rx="46" ry="56" fill="rgba(0,0,0,0.48)" filter="url(#fin-soft-glow)" class="chest-lock-shadow"/>
+                <clipPath id="fin-dial-clip-0"><rect x="48.5" y="70" width="13" height="37" rx="1.6"/></clipPath>
+                <clipPath id="fin-dial-clip-1"><rect x="65.5" y="70" width="13" height="37" rx="1.6"/></clipPath>
+                <clipPath id="fin-dial-clip-2"><rect x="82.5" y="70" width="13" height="37" rx="1.6"/></clipPath>
+              </defs>
 
-              <!-- Khuyên khoen thép 3D gắn dưới thân rương -->
-              <g id="chest-staple" transform="translate(309, 294)">
-                <rect x="-13" y="-3" width="26" height="14" rx="4.5" fill="url(#fin-chrome-dark)" stroke="#3e444b" stroke-width="0.9"/>
-                <rect x="-12" y="-3" width="24" height="11" rx="4" fill="url(#fin-chrome)" stroke="#626972" stroke-width="0.7"/>
-                <path d="M-7,3 C-7,23 7,23 7,3" fill="none" stroke="rgba(0,0,0,0.45)" stroke-width="5.2" stroke-linecap="round"/>
-                <path d="M-7,3 C-7,22 7,22 7,3" fill="none" stroke="url(#fin-chrome)" stroke-width="4" stroke-linecap="round"/>
+              <!-- 1. Quầng sáng phản chiếu mặt bàn & bóng tiếp xúc dưới chiếc rương -->
+              <g id="chest-shadow-group">
+                <ellipse cx="404" cy="410" rx="345" ry="118" transform="rotate(6 404 410)" fill="url(#fin-table-pool)"/>
+                <ellipse cx="404" cy="412" rx="332" ry="112" transform="rotate(6 404 412)" fill="url(#fin-table-open-glow)" class="chest-open-light"/>
+                <ellipse cx="406" cy="404" rx="292" ry="98" transform="rotate(6 406 404)" fill="url(#fin-floor-shadow)"/>
+                <ellipse cx="404" cy="398" rx="236" ry="62" transform="rotate(7 404 398)" fill="rgba(0,0,0,0.62)"/>
               </g>
-            </g>
 
-            <!-- Nắp rương tranh Hoa Hạnh Nhân Van Gogh -->
-            <g id="chest-lid" class="chest-lid">
-              <!-- Phần nền nắp trên -->
-              <path d="M138,205 Q134,199 144,194 L309,129 Q320,125 334,128 L657,201 Q669,204 662,211 L497,294 Q487,299 472,295 L145,212 Q139,209 138,205 Z" fill="url(#fin-lid-teal)"/>
+              <!-- 2. Quầng hào quang dịu phía sau chiếc rương (đồng tâm tuyệt đối tại (401, 214), cố định theo rương) -->
+              <g class="chest-open-aura chest-open-light" id="chest-open-aura">
+                <ellipse cx="401" cy="214" rx="318" ry="198" fill="url(#fin-chest-back-halo)"/>
+              </g>
 
-              <!-- Tranh sơn dầu impasto cành cây & hoa hạnh nhân trên nắp -->
-              <g clip-path="url(#fin-lid-top-clip)">
-                <!-- Nét cọ nền trời ngọc lam đậm nhạt có chiều sâu -->
-                <path d="M130,188 L355,116 M185,222 L495,134 M275,256 L595,168 M380,290 L672,204" stroke="rgba(162,222,234,0.22)" stroke-width="20" fill="none"/>
-                <path d="M150,204 L430,126 M250,238 L545,152 M340,274 L640,184" stroke="rgba(18,52,68,0.34)" stroke-width="12" fill="none"/>
-                <path d="M210,168 L280,148 M330,185 L410,164 M475,222 L565,196 M275,232 L355,212" stroke="rgba(196,236,240,0.16)" stroke-width="5" stroke-linecap="round" fill="none"/>
+              <!-- 3. Lòng rương & viền thành phía trong (nằm sau luồng sáng tỏa lên) -->
+              <g id="chest-base-back">
+                <path d="M140,226 L321,136 L658,214 L486,310 Z" fill="#18100a" stroke="#5c3f24" stroke-width="2"/>
+                <path d="M149,227 L322,141 L648,216 L485,305 Z" fill="url(#fin-inner-cavity)" stroke="#9a6b3d" stroke-width="1"/>
+                <path d="M149,227 L322,141 L648,216 L485,305 Z" fill="url(#fin-inner-glow-grad)" class="chest-inner-glow"/>
+              </g>
 
-                <!-- Cành cây hạnh nhân sơn dầu 3 lớp vỏ (nâu đậm / nâu vừa / ánh sáng vàng nâu) -->
-                <g fill="none" stroke-linecap="round">
-                  <!-- Lớp bóng sẫm -->
-                  <path d="M178,229 C238,203 274,183 332,163 C376,148 412,159 466,177 C516,193 558,196 614,188" stroke="#36200f" stroke-width="8.2"/>
-                  <path d="M274,191 C304,206 335,229 378,257 C408,276 436,283 480,286" stroke="#3b2312" stroke-width="6.4"/>
-                  <path d="M352,159 C382,186 415,216 470,226 C508,233 546,239 586,220" stroke="#3d2413" stroke-width="5.4"/>
-                  <path d="M236,199 C258,177 286,163 318,144" stroke="#452a16" stroke-width="4.0"/>
-                  <path d="M412,165 C446,155 484,159 518,173" stroke="#452a16" stroke-width="3.6"/>
-                  <!-- Lớp vỏ giữa ấm -->
-                  <path d="M178,228 C238,202 274,182 332,162 C376,147 412,158 466,176 C516,192 558,195 614,187" stroke="#5e3e20" stroke-width="5.2"/>
-                  <path d="M274,190 C304,205 335,228 378,256 C408,275 436,282 480,285" stroke="#664424" stroke-width="4.0"/>
-                  <path d="M352,158 C382,185 415,215 470,225 C508,232 546,238 586,219" stroke="#6c4927" stroke-width="3.4"/>
-                  <!-- Vệt sáng trên thân cành -->
-                  <path d="M180,225 C240,199 276,179 332,159 M388,156 C418,162 452,172 485,184" stroke="#a07749" stroke-width="1.6"/>
-                  <path d="M294,200 C328,222 362,248 408,269" stroke="#997044" stroke-width="1.3"/>
+              <!-- 4. Luồng sáng cuối cùng tỏa lên cân đối từ CHÍNH BÊN TRONG lòng rương (khóa chặt 1:1 theo tọa độ SVG, mờ mượt 4 phía) -->
+              <g class="chest-open-beams chest-open-light" id="chest-open-beams" mask="url(#fin-plume-mask)">
+                <rect x="148" y="-36" width="504" height="346" fill="url(#fin-plume-horiz)"/>
+                <polygon points="184,244 152,-32 252,-32 268,262" fill="url(#fin-shaft-horiz)" opacity="0.48"/>
+                <polygon points="260,264 236,-36 336,-36 344,282" fill="url(#fin-shaft-horiz)" opacity="0.72"/>
+                <polygon points="344,286 342,-38 458,-38 456,286" fill="url(#fin-shaft-horiz)" opacity="0.88"/>
+                <polygon points="456,282 464,-36 564,-36 540,264" fill="url(#fin-shaft-horiz)" opacity="0.72"/>
+                <polygon points="532,260 548,-32 648,-32 616,232" fill="url(#fin-shaft-horiz)" opacity="0.48"/>
+              </g>
+
+              <!-- 5. Thành thân rương thiếc đen nâu nhám & cạnh phải ánh đồng (che chân luồng sáng đúng chiều sâu 3D) -->
+              <g id="chest-base-front">
+                <path d="M138,225 L485,314 L485,436 Q485,451 468,447 L153,360 Q140,356 140,340 Z" fill="url(#fin-tin-front)"/>
+                <path d="M138,225 L485,314 L485,333 L139,243 Z" fill="url(#fin-lip-shadow)"/>
+
+                <path d="M485,314 L660,224 L656,336 Q655,350 644,356 L485,445 Q478,448 485,436 Z" fill="url(#fin-tin-side)"/>
+                <path d="M485,314 L660,224 L660,242 L485,332 Z" fill="url(#fin-lip-shadow)"/>
+
+                <path d="M468,310 L492,312 L492,443 L468,446 Z" fill="url(#fin-corner-gleam)"/>
+                <path d="M142,349 L474,442 Q486,445 496,439 L652,350" stroke="rgba(246,214,174,0.16)" stroke-width="1.6" fill="none"/>
+
+                <!-- Vệt ánh vàng bắt sáng dọc gờ trên miệng rương khi mở nắp -->
+                <path d="M142,226 L485,310 L656,216" fill="none" stroke="url(#fin-rim-bounce)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="chest-rim-bounce"/>
+
+                <!-- Bóng đổ mềm của ổ khóa hồng hắt lên mặt trước rương -->
+                <ellipse cx="309" cy="368" rx="52" ry="64" fill="url(#fin-lock-shadow-grad)" class="chest-lock-shadow"/>
+
+                <!-- Khuyên khoen thép 3D gắn dưới thân rương -->
+                <g id="chest-staple" transform="translate(309, 294)">
+                  <rect x="-13" y="-3" width="26" height="14" rx="4.5" fill="url(#fin-chrome-dark)" stroke="#3e444b" stroke-width="0.9"/>
+                  <rect x="-12" y="-3" width="24" height="11" rx="4" fill="url(#fin-chrome)" stroke="#626972" stroke-width="0.7"/>
+                  <path d="M-7,3 C-7,23 7,23 7,3" fill="none" stroke="rgba(0,0,0,0.45)" stroke-width="5.2" stroke-linecap="round"/>
+                  <path d="M-7,3 C-7,22 7,22 7,3" fill="none" stroke="url(#fin-chrome)" stroke-width="4" stroke-linecap="round"/>
+                </g>
+              </g>
+
+              <!-- 6. Nắp rương tranh Hoa Hạnh Nhân Van Gogh -->
+              <g id="chest-lid" class="chest-lid">
+                <path d="M138,205 Q134,199 144,194 L309,129 Q320,125 334,128 L657,201 Q669,204 662,211 L497,294 Q487,299 472,295 L145,212 Q139,209 138,205 Z" fill="url(#fin-lid-teal)"/>
+
+                <!-- Tranh sơn dầu impasto cành cây & hoa hạnh nhân nở dần sau nền men ngọc lam -->
+                <g clip-path="url(#fin-lid-top-clip)">
+                  <path d="M130,188 L355,116 M185,222 L495,134 M275,256 L595,168 M380,290 L672,204" stroke="rgba(162,222,234,0.22)" stroke-width="20" fill="none"/>
+                  <path d="M150,204 L430,126 M250,238 L545,152 M340,274 L640,184" stroke="rgba(18,52,68,0.34)" stroke-width="12" fill="none"/>
+                  <path d="M210,168 L280,148 M330,185 L410,164 M475,222 L565,196 M275,232 L355,212" stroke="rgba(196,236,240,0.16)" stroke-width="5" stroke-linecap="round" fill="none"/>
+
+                  <g id="chest-lid-art">
+                    <g fill="none" stroke-linecap="round">
+                      <path d="M178,229 C238,203 274,183 332,163 C376,148 412,159 466,177 C516,193 558,196 614,188" stroke="#36200f" stroke-width="8.2"/>
+                      <path d="M274,191 C304,206 335,229 378,257 C408,276 436,283 480,286" stroke="#3b2312" stroke-width="6.4"/>
+                      <path d="M352,159 C382,186 415,216 470,226 C508,233 546,239 586,220" stroke="#3d2413" stroke-width="5.4"/>
+                      <path d="M236,199 C258,177 286,163 318,144" stroke="#452a16" stroke-width="4.0"/>
+                      <path d="M412,165 C446,155 484,159 518,173" stroke="#452a16" stroke-width="3.6"/>
+
+                      <path d="M178,228 C238,202 274,182 332,162 C376,147 412,158 466,176 C516,192 558,195 614,187" stroke="#5e3e20" stroke-width="5.2"/>
+                      <path d="M274,190 C304,205 335,228 378,256 C408,275 436,282 480,285" stroke="#664424" stroke-width="4.0"/>
+                      <path d="M352,158 C382,185 415,215 470,225 C508,232 546,238 586,219" stroke="#6c4927" stroke-width="3.4"/>
+
+                      <path d="M180,225 C240,199 276,179 332,159 M388,156 C418,162 452,172 485,184" stroke="#a07749" stroke-width="1.6"/>
+                      <path d="M294,200 C328,222 362,248 408,269" stroke="#997044" stroke-width="1.3"/>
+                    </g>
+
+                    ${buildAlmondBlossomsMarkup()}
+                  </g>
+                  <rect id="chest-lid-sheen" class="chest-lid-sheen" x="-160" y="95" width="180" height="260" transform="skewX(-28)" fill="url(#fin-lid-sheen)"/>
                 </g>
 
-                ${buildAlmondBlossomsMarkup()}
-                <!-- Dải ánh sáng phản chiếu lướt qua lớp sơn dầu nắp thiếc khi rương xuất hiện -->
-                <rect id="chest-lid-sheen" class="chest-lid-sheen" x="-160" y="95" width="180" height="260" transform="skewX(-28)" fill="url(#fin-lid-sheen)"/>
-              </g>
+                <path d="M140,206 L474,292 Q487,296 498,290 L661,207" stroke="rgba(182,234,244,0.52)" stroke-width="2.2" fill="none"/>
 
-              <!-- Viền vát phản quang giữa mặt nắp & gờ nắp -->
-              <path d="M140,206 L474,292 Q487,296 498,290 L661,207" stroke="rgba(182,234,244,0.52)" stroke-width="2.2" fill="none"/>
+                <path d="M133,204 Q131,210 144,213 L472,296 Q487,300 499,294 L665,210 L666,232 Q666,237 659,241 L498,324 Q486,330 471,326 L142,240 Q132,237 132,230 Z" fill="url(#fin-lid-skirt)"/>
 
-              <!-- Gờ cạnh nắp màu xanh lam ngọc -->
-              <path d="M133,204 Q131,210 144,213 L472,296 Q487,300 499,294 L665,210 L666,232 Q666,237 659,241 L498,324 Q486,330 471,326 L142,240 Q132,237 132,230 Z" fill="url(#fin-lid-skirt)"/>
-
-              <!-- Khóm hoa ở mép gờ nắp -->
-              <g clip-path="url(#fin-lid-skirt-clip)">
-                <path d="M148,225 C190,238 228,242 268,255" stroke="#366664" stroke-width="4.5" fill="none" opacity="0.65"/>
-                <path d="M366,277 C408,288 442,296 476,304" stroke="#2d5758" stroke-width="3.2" fill="none" opacity="0.55"/>
-                ${buildSkirtBlossomsMarkup()}
-                <!-- Ánh vàng từ lòng rương hắt ngược lên mép dưới nắp khi rương mở -->
-                <rect x="125" y="218" width="545" height="114" fill="url(#fin-under-bounce)" class="lid-under-glow"/>
-              </g>
-
-              <!-- Đường viền chỉ sáng đáy mép nắp -->
-              <path d="M136,235 L472,324 Q486,328 499,321 L661,237" stroke="rgba(155,222,234,0.34)" stroke-width="1" fill="none"/>
-
-              <!-- Mặt trên chốt khóa bạc đính đinh tán + tay cài 3 thùy hình đám mây nổi 3D -->
-              <g transform="translate(309, 254) rotate(14)">
-                <!-- Bóng gờ nổi dưới tấm chốt -->
-                <rect x="-15" y="-2" width="30" height="17" rx="8" fill="url(#fin-chrome-dark)"/>
-                <rect x="-15" y="-4" width="30" height="17" rx="8" fill="url(#fin-chrome)" stroke="#5b626b" stroke-width="0.9"/>
-                <circle cx="-8.5" cy="4.5" r="2.2" fill="#848d96" stroke="#ffffff" stroke-width="0.65"/>
-                <circle cx="8.5" cy="4.5" r="2.2" fill="#848d96" stroke="#ffffff" stroke-width="0.65"/>
-                <!-- Trục khớp bản lề -->
-                <rect x="-8.5" y="10" width="17" height="6" rx="2.2" fill="url(#fin-chrome)" stroke="#4c525b" stroke-width="0.9"/>
-                <line x1="-6" y1="12.2" x2="6" y2="12.2" stroke="rgba(255,255,255,0.75)" stroke-width="0.9"/>
-                <!-- Gờ dày nổi bên dưới tay cài đám mây -->
-                <path d="M-9,17 C-19,19 -19,33 -9,36 C-6,43 6,43 9,36 C19,33 19,19 9,17 Z" fill="url(#fin-chrome-dark)"/>
-                <!-- Tay cài hình đám mây 3 thùy chính diện -->
-                <path d="M-9,15 C-19,17 -19,31 -9,34 C-6,41 6,41 9,34 C19,31 19,17 9,15 Z" fill="url(#fin-chrome)" stroke="#525861" stroke-width="1"/>
-                <!-- Lỗ khuyết vát cạnh qua khoen -->
-                <ellipse cx="0" cy="27" rx="4.5" ry="7.4" fill="#140f0c" stroke="#89929c" stroke-width="1.1"/>
-              </g>
-            </g>
-
-            <!-- Ổ KHÓA HỒNG 3 MÃ SỐ "tree" (Dựng khối 3D chi tiết sát chuẩn ảnh mẫu) -->
-            <g id="pink-padlock" class="pink-padlock">
-              <g id="padlock-pendulum">
-                <!-- Gọng khóa cong (bật trượt lên khi mở) -->
-                <g id="padlock-shackle" class="padlock-shackle">
-                  <!-- Hõm lỗ bên vai phải nơi chân gọng cắm vào -->
-                  <ellipse cx="83" cy="54" rx="7.2" ry="2.6" fill="#9c4870"/>
-                  <!-- Bóng sẫm mép dưới gọng hồng -->
-                  <path d="M23,55 L23,37 C23,12 83,12 83,37 L83,56" fill="none" stroke="#9e4871" stroke-width="13.2" stroke-linecap="round"/>
-                  <!-- Thân gọng hồng bóng -->
-                  <path d="M23,55 L23,37 C23,12 83,12 83,37 L83,56" fill="none" stroke="url(#fin-pink-shackle)" stroke-width="12" stroke-linecap="round"/>
-                  <!-- Viền ánh sáng bóng dọc đỉnh gọng -->
-                  <path d="M24.5,35 C25.5,14.5 79,14.5 81.5,35" fill="none" stroke="rgba(255,248,252,0.72)" stroke-width="2.8" stroke-linecap="round"/>
-                  <!-- Cổ ống khóa màu xanh trời bên trái gọng -->
-                  <path d="M20.8,39 C19.8,46 19.3,51 19.8,56 L30.7,56 C31,51 31.6,44 33.2,38.5 C29.6,35.6 23.4,36 20.8,39 Z" fill="url(#fin-sky-blue)" stroke="#2178a4" stroke-width="0.8"/>
-                  <path d="M23.5,41 C23,46 22.8,50 23,53" stroke="rgba(240,252,255,0.75)" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+                <g clip-path="url(#fin-lid-skirt-clip)">
+                  <path d="M148,225 C190,238 228,242 268,255" stroke="#366664" stroke-width="4.5" fill="none" opacity="0.65"/>
+                  <path d="M366,277 C408,288 442,296 476,304" stroke="#2d5758" stroke-width="3.2" fill="none" opacity="0.55"/>
+                  ${buildSkirtBlossomsMarkup()}
+                  <rect x="125" y="218" width="545" height="114" fill="url(#fin-under-bounce)" class="lid-under-glow"/>
                 </g>
 
-                <!-- Khoen thép móc phía trước gọng (lồng chặt ổ khóa vào rương) -->
-                <path d="M48,14 C48,26 57,26 57,10" fill="none" stroke="url(#fin-chrome)" stroke-width="4.2" stroke-linecap="round"/>
+                <path d="M136,235 L472,324 Q486,328 499,321 L661,237" stroke="rgba(155,222,234,0.34)" stroke-width="1" fill="none"/>
 
-                <!-- Thân ổ khóa màu hồng pastel với khối 3D & hai vai bo tròn -->
-                <g id="padlock-body">
-                  <!-- Nút gạt mở khóa màu xanh trời bên hông trái (thụt vào nhẹ khi mở) -->
-                  <g class="padlock-side-bar" id="padlock-side-bar">
-                    <rect x="6.2" y="69" width="8.2" height="39" rx="4.1" fill="url(#fin-sky-blue)" stroke="#20749f" stroke-width="0.75"/>
-                    <line x1="8.8" y1="73" x2="8.8" y2="104" stroke="rgba(240,252,255,0.72)" stroke-width="1.4" stroke-linecap="round"/>
+                <!-- Mặt trên chốt khóa bạc đính đinh tán + tay cài 3 thùy hình đám mây nổi 3D -->
+                <g transform="translate(309, 254) rotate(14)">
+                  <rect x="-15" y="-2" width="30" height="17" rx="8" fill="url(#fin-chrome-dark)"/>
+                  <rect x="-15" y="-4" width="30" height="17" rx="8" fill="url(#fin-chrome)" stroke="#5b626b" stroke-width="0.9"/>
+                  <circle cx="-8.5" cy="4.5" r="2.2" fill="#848d96" stroke="#ffffff" stroke-width="0.65"/>
+                  <circle cx="8.5" cy="4.5" r="2.2" fill="#848d96" stroke="#ffffff" stroke-width="0.65"/>
+                  <rect x="-8.5" y="10" width="17" height="6" rx="2.2" fill="url(#fin-chrome)" stroke="#4c525b" stroke-width="0.9"/>
+                  <line x1="-6" y1="12.2" x2="6" y2="12.2" stroke="rgba(255,255,255,0.75)" stroke-width="0.9"/>
+                  <path d="M-9,17 C-19,19 -19,33 -9,36 C-6,43 6,43 9,36 C19,33 19,19 9,17 Z" fill="url(#fin-chrome-dark)"/>
+                  <path d="M-9,15 C-19,17 -19,31 -9,34 C-6,41 6,41 9,34 C19,31 19,17 9,15 Z" fill="url(#fin-chrome)" stroke="#525861" stroke-width="1"/>
+                  <ellipse cx="0" cy="27" rx="4.5" ry="7.4" fill="#140f0c" stroke="#89929c" stroke-width="1.1"/>
+                </g>
+              </g>
+
+              <!-- 7. Phản quang nhẹ ôm khe mở nắp (cân giữa miệng rương, không lệch, không che hoa) -->
+              <g class="chest-open-spill chest-open-light" id="chest-open-spill" pointer-events="none">
+                <ellipse cx="388" cy="226" rx="212" ry="66" transform="rotate(8 388 226)" fill="url(#fin-gap-spill)"/>
+              </g>
+
+              <!-- 8. Ổ KHÓA HỒNG 3 MÃ SỐ "tree" -->
+              <g id="pink-padlock" class="pink-padlock">
+                <g id="padlock-pendulum">
+                  <g id="padlock-shackle" class="padlock-shackle">
+                    <ellipse cx="83" cy="54" rx="7.2" ry="2.6" fill="#9c4870"/>
+                    <path d="M23,55 L23,37 C23,12 83,12 83,37 L83,56" fill="none" stroke="#9e4871" stroke-width="13.2" stroke-linecap="round"/>
+                    <path d="M23,55 L23,37 C23,12 83,12 83,37 L83,56" fill="none" stroke="url(#fin-pink-shackle)" stroke-width="12" stroke-linecap="round"/>
+                    <path d="M24.5,35 C25.5,14.5 79,14.5 81.5,35" fill="none" stroke="rgba(255,248,252,0.72)" stroke-width="2.8" stroke-linecap="round"/>
+                    <path d="M20.8,39 C19.8,46 19.3,51 19.8,56 L30.7,56 C31,51 31.6,44 33.2,38.5 C29.6,35.6 23.4,36 20.8,39 Z" fill="url(#fin-sky-blue)" stroke="#2178a4" stroke-width="0.8"/>
+                    <path d="M23.5,41 C23,46 22.8,50 23,53" stroke="rgba(240,252,255,0.75)" stroke-width="1.8" stroke-linecap="round" fill="none"/>
                   </g>
 
-                  <!-- Lớp vát dày mặt đáy & hông thân khóa (tạo chiều sâu khối nhựa dẻo) -->
-                  <path d="M12,69
-                           Q12,51 27,51
-                           Q36,51 40,57
-                           Q54,61 68,57
-                           Q72,51 81,51
-                           Q96,51 96,69
-                           L96,113.5
-                           Q96,133 76,133
-                           L32,133
-                           Q12,133 12,113.5 Z"
-                        fill="#b85b86"/>
+                  <path d="M48,14 C48,26 57,26 57,10" fill="none" stroke="url(#fin-chrome)" stroke-width="4.2" stroke-linecap="round"/>
 
-                  <!-- Khung mặt chính bo vai tròn -->
-                  <path d="M12,67
-                           Q12,50 27,50
-                           Q36,50 40,56
-                           Q54,60 68,56
-                           Q72,50 81,50
-                           Q96,50 96,67
-                           L96,112
-                           Q96,131 76,131
-                           L32,131
-                           Q12,131 12,112 Z"
-                        fill="url(#fin-pink-body)" stroke="#c76e98" stroke-width="1"/>
+                  <g id="padlock-body">
+                    <g class="padlock-side-bar" id="padlock-side-bar">
+                      <rect x="6.2" y="69" width="8.2" height="39" rx="4.1" fill="url(#fin-sky-blue)" stroke="#20749f" stroke-width="0.75"/>
+                      <line x1="8.8" y1="73" x2="8.8" y2="104" stroke="rgba(240,252,255,0.72)" stroke-width="1.4" stroke-linecap="round"/>
+                    </g>
 
-                  <!-- Phủ bóng mềm bề mặt mặt trước -->
-                  <path d="M13,67 Q13,51 27,51 Q36,51 40,57 Q54,61 68,57 Q72,51 81,51 Q95,51 95,67 L95,112 Q95,130 76,130 L32,130 Q13,130 13,112 Z" fill="url(#fin-pink-sheen)" pointer-events="none"/>
+                    <path d="M12,69 Q12,51 27,51 Q36,51 40,57 Q54,61 68,57 Q72,51 81,51 Q96,51 96,69 L96,113.5 Q96,133 76,133 L32,133 Q12,133 12,113.5 Z" fill="#b85b86"/>
 
-                  <!-- Vệt sáng bóng cạnh trên hai vai -->
-                  <path d="M16.5,64 Q18,53 28,53 Q35,53 39,58 Q54,62 69,58 Q73,53 81,53 Q91,53 92,64" fill="none" stroke="rgba(255,250,253,0.75)" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M12,67 Q12,50 27,50 Q36,50 40,56 Q54,60 68,56 Q72,50 81,50 Q96,50 96,67 L96,112 Q96,131 76,131 L32,131 Q12,131 12,112 Z" fill="url(#fin-pink-body)" stroke="#c76e98" stroke-width="1"/>
 
-                  <!-- Rãnh ngang nối giữa các bánh răng số -->
-                  <rect x="44" y="86.6" width="52" height="3.8" fill="rgba(154, 72, 112, 0.38)"/>
-                  <rect x="44" y="87.8" width="52" height="1.2" fill="rgba(255, 238, 246, 0.62)"/>
+                    <path d="M13,67 Q13,51 27,51 Q36,51 40,57 Q54,61 68,57 Q72,51 81,51 Q95,51 95,67 L95,112 Q95,130 76,130 L32,130 Q13,130 13,112 Z" fill="url(#fin-pink-sheen)" pointer-events="none"/>
 
-                  <!-- Biểu tượng CÂY 3 TẦNG XANH COBALT bên trái thân khóa -->
-                  <g transform="translate(32.5, 62)">
-                    <path d="M0,0.8 C4.6,0.8 7.4,5 6.8,10.6 C10.5,12.6 11.4,19 7.5,24 C12.2,27 12.6,37.6 6.4,43.3 C3.4,45.8 -3.4,45.8 -6.4,43.3 C-12.6,37.6 -12.2,27 -7.5,24 C-11.4,19 -10.5,12.6 -6.8,10.6 C-7.4,5 -4.6,0.8 0,0.8 Z" fill="#0d3cb5" opacity="0.35"/>
-                    <path d="M0,0
-                             C4.6,0 7.4,4.2 6.8,9.8
-                             C10.5,11.8 11.4,18.2 7.5,23.2
-                             C12.2,26.2 12.6,36.8 6.4,42.5
-                             C3.4,45 -3.4,45 -6.4,42.5
-                             C-12.6,36.8 -12.2,26.2 -7.5,23.2
-                             C-11.4,18.2 -10.5,11.8 -6.8,9.8
-                             C-7.4,4.2 -4.6,0 0,0 Z"
-                          fill="#1b59e6"/>
-                    <rect x="-1.4" y="42" width="2.8" height="11.5" rx="1" fill="#1b59e6"/>
-                    <line x1="0" y1="11" x2="0" y2="49" stroke="#f7faff" stroke-width="1.25" stroke-linecap="round"/>
-                    <path d="M0,18 L-3.6,13.5 M0,26 L4,21 M0,33 L-4.8,28 M0,39 L4.6,34" stroke="#f7faff" stroke-width="1.05" stroke-linecap="round"/>
-                    <line x1="-3.5" y1="7" x2="-3.5" y2="9.5" stroke="#f7faff" stroke-width="0.9" stroke-linecap="round"/>
-                    <line x1="3.4" y1="7.5" x2="3.4" y2="10" stroke="#f7faff" stroke-width="0.9" stroke-linecap="round"/>
-                    <line x1="-6" y1="19" x2="-6" y2="21.5" stroke="#f7faff" stroke-width="0.9" stroke-linecap="round"/>
-                    <line x1="5.8" y1="18" x2="5.8" y2="20.5" stroke="#f7faff" stroke-width="0.9" stroke-linecap="round"/>
-                    <line x1="-6.6" y1="33" x2="-6.6" y2="35.6" stroke="#f7faff" stroke-width="0.9" stroke-linecap="round"/>
-                    <line x1="6.4" y1="32.5" x2="6.4" y2="35" stroke="#f7faff" stroke-width="0.9" stroke-linecap="round"/>
-                  </g>
+                    <path d="M16.5,64 Q18,53 28,53 Q35,53 39,58 Q54,62 69,58 Q73,53 81,53 Q91,53 92,64" fill="none" stroke="rgba(255,250,253,0.75)" stroke-width="2" stroke-linecap="round"/>
 
-                  <!-- 3 Ô BÁNH RĂNG SỐ ĐEN KIM LOẠI CÓ KHÍA VẠCH & ÁNH LÓE KHI CHỐT SỐ -->
-                  ${[0, 1, 2].map((i) => {
-                    const wx = 48.5 + i * 17;
-                    return `
-                    <g class="fin-wheel-wrap">
-                      <rect x="${wx - 1.3}" y="68.4" width="15.6" height="40.2" rx="2.4" fill="#9a466e" opacity="0.48"/>
-                      <rect x="${wx - 1.1}" y="68.8" width="15.2" height="39.4" rx="2.3" fill="#2c2428" stroke="rgba(255,232,242,0.52)" stroke-width="0.75"/>
-                      <g clip-path="url(#fin-dial-clip-${i})">
-                        <rect x="${wx}" y="70" width="13" height="37" fill="#151217"/>
-                        <g id="dial-strip-${i}" transform="translate(${wx}, ${WIN_CY - 10 * STEP_Y})">
-                          ${buildDialStripMarkup(STEP_Y)}
+                    <rect x="44" y="86.6" width="52" height="3.8" fill="rgba(154, 72, 112, 0.38)"/>
+                    <rect x="44" y="87.8" width="52" height="1.2" fill="rgba(255, 238, 246, 0.62)"/>
+
+                    <g transform="translate(32.5, 62)">
+                      <path d="M0,0.8 C4.6,0.8 7.4,5 6.8,10.6 C10.5,12.6 11.4,19 7.5,24 C12.2,27 12.6,37.6 6.4,43.3 C3.4,45.8 -3.4,45.8 -6.4,43.3 C-12.6,37.6 -12.2,27 -7.5,24 C-11.4,19 -10.5,12.6 -6.8,10.6 C-7.4,5 -4.6,0.8 0,0.8 Z" fill="#0d3cb5" opacity="0.35"/>
+                      <path d="M0,0 C4.6,0 7.4,4.2 6.8,9.8 C10.5,11.8 11.4,18.2 7.5,23.2 C12.2,26.2 12.6,36.8 6.4,42.5 C3.4,45 -3.4,45 -6.4,42.5 C-12.6,36.8 -12.2,26.2 -7.5,23.2 C-11.4,18.2 -10.5,11.8 -6.8,9.8 C-7.4,4.2 -4.6,0 0,0 Z" fill="#1b59e6"/>
+                      <rect x="-1.4" y="42" width="2.8" height="11.5" rx="1" fill="#1b59e6"/>
+                      <line x1="0" y1="11" x2="0" y2="49" stroke="#f7faff" stroke-width="1.25" stroke-linecap="round"/>
+                      <path d="M0,18 L-3.6,13.5 M0,26 L4,21 M0,33 L-4.8,28 M0,39 L4.6,34" stroke="#f7faff" stroke-width="1.05" stroke-linecap="round"/>
+                      <line x1="-3.5" y1="7" x2="-3.5" y2="9.5" stroke="#f7faff" stroke-width="0.9" stroke-linecap="round"/>
+                      <line x1="3.4" y1="7.5" x2="3.4" y2="10" stroke="#f7faff" stroke-width="0.9" stroke-linecap="round"/>
+                      <line x1="-6" y1="19" x2="-6" y2="21.5" stroke="#f7faff" stroke-width="0.9" stroke-linecap="round"/>
+                      <line x1="5.8" y1="18" x2="5.8" y2="20.5" stroke="#f7faff" stroke-width="0.9" stroke-linecap="round"/>
+                      <line x1="-6.6" y1="33" x2="-6.6" y2="35.6" stroke="#f7faff" stroke-width="0.9" stroke-linecap="round"/>
+                      <line x1="6.4" y1="32.5" x2="6.4" y2="35" stroke="#f7faff" stroke-width="0.9" stroke-linecap="round"/>
+                    </g>
+
+                    ${[0, 1, 2].map((i) => {
+                      const wx = 48.5 + i * 17;
+                      return `
+                      <g class="fin-wheel-wrap">
+                        <rect x="${wx - 1.3}" y="68.4" width="15.6" height="40.2" rx="2.4" fill="#9a466e" opacity="0.48"/>
+                        <rect x="${wx - 1.1}" y="68.8" width="15.2" height="39.4" rx="2.3" fill="#2c2428" stroke="rgba(255,232,242,0.52)" stroke-width="0.75"/>
+                        <g clip-path="url(#fin-dial-clip-${i})">
+                          <rect x="${wx}" y="70" width="13" height="37" fill="#151217"/>
+                          <g id="dial-strip-${i}" transform="translate(${wx}, ${WIN_CY - 10 * STEP_Y})">
+                            ${buildDialStripMarkup(STEP_Y)}
+                          </g>
+                          <rect x="${wx}" y="70" width="13" height="37" fill="url(#fin-wheel-cylinder)" pointer-events="none"/>
+                          <rect id="wheel-glint-${i}" class="fin-wheel-glint" x="${wx}" y="70" width="13" height="37" fill="url(#fin-wheel-glint)" pointer-events="none"/>
+                          <line x1="${wx + 0.6}" y1="70" x2="${wx + 0.6}" y2="107" stroke="rgba(255,255,255,0.25)" stroke-width="0.7"/>
+                          <line x1="${wx + 12.4}" y1="70" x2="${wx + 12.4}" y2="107" stroke="rgba(0,0,0,0.65)" stroke-width="0.7"/>
                         </g>
-                        <!-- Bề mặt trụ kim loại bo cong sáng tối lên các chữ số -->
-                        <rect x="${wx}" y="70" width="13" height="37" fill="url(#fin-wheel-cylinder)" pointer-events="none"/>
-                        <!-- Vệt sáng lóe qua ô số khi vừa chốt đúng mã -->
-                        <rect id="wheel-glint-${i}" class="fin-wheel-glint" x="${wx}" y="70" width="13" height="37" fill="url(#fin-wheel-glint)" pointer-events="none"/>
-                        <!-- Rãnh chia khía hai bên bánh xe -->
-                        <line x1="${wx + 0.6}" y1="70" x2="${wx + 0.6}" y2="107" stroke="rgba(255,255,255,0.25)" stroke-width="0.7"/>
-                        <line x1="${wx + 12.4}" y1="70" x2="${wx + 12.4}" y2="107" stroke="rgba(0,0,0,0.65)" stroke-width="0.7"/>
-                      </g>
-                    </g>`;
-                  }).join("")}
+                      </g>`;
+                    }).join("")}
 
-                  <!-- Chữ viết tay "tree" màu trắng bên dưới cụm số -->
-                  <g transform="translate(55, 114)" fill="none" stroke="#fff8fc" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M2.5,1.2 L0.8,9.8 Q0.6,12 2.8,11.6 M-1.4,4.6 L4.6,4.2"/>
-                    <path d="M7.8,11.5 L8.8,5.2 Q10.4,4.2 12.4,5.4"/>
-                    <path d="M14.2,8.4 Q19.2,8.2 19.2,5.8 Q19.2,4.4 16.8,4.6 Q14.2,5 14,8.2 Q14,11.5 17.5,11.2 Q19.2,11 20.3,9.6"/>
-                    <path d="M22.2,8.4 Q27.2,8.2 27.2,5.8 Q27.2,4.4 24.8,4.6 Q22.2,5 22,8.2 Q22,11.5 25.5,11.2 Q27.4,10.9 28.6,9.2"/>
+                    <g transform="translate(55, 114)" fill="none" stroke="#fff8fc" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M2.5,1.2 L0.8,9.8 Q0.6,12 2.8,11.6 M-1.4,4.6 L4.6,4.2"/>
+                      <path d="M7.8,11.5 L8.8,5.2 Q10.4,4.2 12.4,5.4"/>
+                      <path d="M14.2,8.4 Q19.2,8.2 19.2,5.8 Q19.2,4.4 16.8,4.6 Q14.2,5 14,8.2 Q14,11.5 17.5,11.2 Q19.2,11 20.3,9.6"/>
+                      <path d="M22.2,8.4 Q27.2,8.2 27.2,5.8 Q27.2,4.4 24.8,4.6 Q22.2,5 22,8.2 Q22,11.5 25.5,11.2 Q27.4,10.9 28.6,9.2"/>
+                    </g>
                   </g>
                 </g>
               </g>
-            </g>
 
-            <!-- Đường nét ánh vàng mảnh phác họa hình khối rương & ổ khóa khi các hạt sáng hội tụ -->
-            <g id="chest-rim-trace" class="chest-rim-trace" filter="url(#fin-trace-glow)">
-              <path pathLength="100" stroke-width="1.65" d="M138,205 Q134,199 144,194 L309,129 Q320,125 334,128 L657,201 Q669,204 662,211 L497,294 Q487,299 472,295 L145,212 Q139,209 138,205 Z"/>
-              <path pathLength="100" stroke-width="1.2" d="M136,235 L472,324 Q486,328 499,321 L661,237"/>
-              <path pathLength="100" stroke-width="1.35" d="M138,225 L140,340 Q140,356 153,360 L468,447 Q485,451 496,439 L644,356 Q655,350 656,336 L660,224"/>
-              <path pathLength="100" stroke-width="1.05" d="M485,314 L485,442"/>
-              <path pathLength="100" stroke-width="1.4" transform="translate(256, 300) scale(0.95)" d="M23,54 L23,37 C23,12 83,12 83,37 L83,55 M12,67 Q12,50 27,50 Q36,50 40,56 Q54,60 68,56 Q72,50 81,50 Q96,50 96,67 L96,112 Q96,131 76,131 L32,131 Q12,131 12,112 Z"/>
-            </g>
+              <!-- 9. Đường nét phác họa kiến trúc bằng ánh vàng kép (không dùng SVG blur filter để giữ 60fps trên điện thoại) -->
+              <g id="chest-rim-trace" class="chest-rim-trace">
+                <g class="chest-rim-trace__halo" id="chest-rim-trace-halo">
+                  ${buildTraceMarkup(true)}
+                </g>
+                <g class="chest-rim-trace__core" id="chest-rim-trace-core">
+                  ${buildTraceMarkup(false)}
+                </g>
+              </g>
 
-            <!-- Điểm lóe sao kim loại tinh tế, thanh mảnh trên móc mây bạc khi chiếc rương hiện trọn -->
-            <g id="hasp-glint" class="hasp-glint" transform="translate(309, 272)">
-              <circle cx="0" cy="0" r="8" fill="url(#fin-chest-glow)" opacity="0.48"/>
-              <path d="M0,-14 Q0.75,-0.75 14,0 Q0.75,0.75 0,14 Q-0.75,0.75 -14,0 Q-0.75,-0.75 0,-14 Z" fill="#fffaf0"/>
-            </g>
-          </svg>
+              <!-- Điểm lóe sao kim loại trên móc khóa mây bạc & vai ổ khóa hồng -->
+              <g id="hasp-glint" class="hasp-glint" transform="translate(309, 272)">
+                <circle cx="0" cy="0" r="10" fill="url(#fin-glint-halo)" opacity="0.72"/>
+                <path d="M0,-14 Q0.75,-0.75 14,0 Q0.75,0.75 0,14 Q-0.75,0.75 -14,0 Q-0.75,-0.75 0,-14 Z" fill="#fffaf0"/>
+              </g>
+              <g id="lock-glint" class="hasp-glint" transform="translate(333, 353)">
+                <circle cx="0" cy="0" r="8" fill="url(#fin-glint-halo)" opacity="0.62"/>
+                <path d="M0,-10 Q0.6,-0.6 10,0 Q0.6,0.6 0,10 Q-0.6,0.6 -10,0 Q-0.6,-0.6 0,-10 Z" fill="#fff8fc"/>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Tấm lưu chiểu tổng kết sau khi rương đã mở -->
+          <div class="finale-card" id="finale-card">
+            <div class="finale-card__inner">
+              <p class="finale-eyebrow">${esc(f.eyebrow)}</p>
+              <h2 class="finale-title">${esc(f.title)}</h2>
+              <p class="finale-msg">${esc(f.message)}</p>
+
+              <div class="chest-lock" aria-label="${esc(f.codeLabel)}: ${esc(targetDigits.join(""))}">
+                <p class="chest-lock__label">${esc(f.codeLabel)}</p>
+                <div class="chest-dials">
+                  ${targetDigits.map((d, i) => `<span class="chest-dial is-locked" data-i="${i}">${d}</span>`).join("")}
+                </div>
+              </div>
+
+              <p class="finale-quote">${esc(f.quote)}</p>
+
+              <div class="scene-footer scene-footer--finale">
+                <button class="pill-btn" id="finale-replay-climax" type="button">Xem lại màn mở rương</button>
+                <button class="pill-btn" id="finale-admire" type="button">Ngắm bìa sau</button>
+                <button class="btn-gold btn-gold--sm" id="finale-replay" type="button">
+                  <span>Đọc lại từ đầu</span>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <canvas class="finale-cv finale-cv--front" id="finale-cv-front" aria-hidden="true"></canvas>
 
         <!-- Dòng kể chuyện mảnh nhẹ nhàng chạy dưới đáy sân khấu khi đang chiếu -->
         <p class="finale-caption" id="finale-caption" aria-live="polite"></p>
-
-        <!-- Tấm lưu chiểu tổng kết sau khi rương đã mở -->
-        <div class="finale-card" id="finale-card">
-          <div class="finale-card__inner">
-            <p class="finale-eyebrow">${esc(f.eyebrow)}</p>
-            <h2 class="finale-title">${esc(f.title)}</h2>
-            <p class="finale-msg">${esc(f.message)}</p>
-
-            <div class="chest-lock" aria-label="${esc(f.codeLabel)}: ${esc(targetDigits.join(""))}">
-              <p class="chest-lock__label">${esc(f.codeLabel)}</p>
-              <div class="chest-dials">
-                ${targetDigits.map((d, i) => `<span class="chest-dial is-locked" data-i="${i}">${d}</span>`).join("")}
-              </div>
-            </div>
-
-            <p class="finale-quote">${esc(f.quote)}</p>
-
-            <div class="scene-footer scene-footer--finale">
-              <button class="pill-btn" id="finale-replay-climax" type="button">Xem lại màn mở rương</button>
-              <button class="pill-btn" id="finale-admire" type="button">Ngắm bìa sau</button>
-              <button class="btn-gold btn-gold--sm" id="finale-replay" type="button">
-                <span>Đọc lại từ đầu</span>
-              </button>
-            </div>
-          </div>
-        </div>
 
         <div class="finale-admire-bar">
           <button class="pill-btn" id="finale-back-card" type="button">Hiện lại chiếc rương</button>
@@ -2584,6 +2614,7 @@ window.GiaiScenes = (() => {
 
     const scene = root.querySelector("#finale-scene");
     const backdropEl = root.querySelector("#finale-backdrop");
+    const scrollEl = root.querySelector("#finale-scroll");
     const stageWrap = root.querySelector("#finale-stage-wrap");
     const cvBack = root.querySelector("#finale-cv-back");
     const cvFront = root.querySelector("#finale-cv-front");
@@ -2591,14 +2622,18 @@ window.GiaiScenes = (() => {
     const ctxFront = cvFront.getContext("2d");
     const svgEl = root.querySelector("#finale-chest-svg");
     const shadowGroupEl = root.querySelector("#chest-shadow-group");
-    const baseEl = root.querySelector("#chest-base");
+    const baseBackEl = root.querySelector("#chest-base-back");
+    const baseFrontEl = root.querySelector("#chest-base-front");
     const lidEl = root.querySelector("#chest-lid");
+    const lidArtEl = root.querySelector("#chest-lid-art");
     const lidSheenEl = root.querySelector("#chest-lid-sheen");
     const padlockEl = root.querySelector("#pink-padlock");
     const pendulumEl = root.querySelector("#padlock-pendulum");
     const rimTraceEl = root.querySelector("#chest-rim-trace");
-    const rimTracePaths = rimTraceEl ? Array.from(rimTraceEl.querySelectorAll("path")) : [];
+    const rimHaloPaths = Array.from(root.querySelectorAll("#chest-rim-trace-halo path"));
+    const rimCorePaths = Array.from(root.querySelectorAll("#chest-rim-trace-core path"));
     const haspGlintEl = root.querySelector("#hasp-glint");
+    const lockGlintEl = root.querySelector("#lock-glint");
     const captionEl = root.querySelector("#finale-caption");
     const cardEl = root.querySelector("#finale-card");
     const dialStrips = [0, 1, 2].map((i) => root.querySelector(`#dial-strip-${i}`));
@@ -2619,18 +2654,201 @@ window.GiaiScenes = (() => {
       return inv * inv * a + 2 * inv * u * b + u * u * c;
     };
 
+    // 46 điểm mốc phân nhóm màu (vàng đồng / ngọc lam hoa hạnh nhân / hồng phấn ổ khóa)
     const CHEST_CONTOUR_TARGETS = [
-      [146, 204], [220, 168], [316, 130], [418, 148], [528, 172], [652, 204],
-      [578, 248], [488, 294], [388, 272], [272, 242], [186, 218],
-      [274, 191], [352, 162], [435, 178], [520, 194], [392, 248], [472, 226],
-      [144, 238], [248, 266], [362, 296], [484, 324], [580, 278], [658, 236],
-      [144, 344], [260, 382], [385, 418], [484, 442], [585, 392], [652, 342],
-      [309, 264], [309, 322], [304, 376],
+      // Viền mặt nắp trên & men ngọc lam
+      [146, 204, "teal"], [214, 170, "teal"], [280, 142, "teal"], [322, 128, "gold"],
+      [414, 148, "teal"], [518, 170, "teal"], [612, 192, "teal"], [656, 204, "gold"],
+      [584, 246, "teal"], [522, 278, "teal"], [484, 294, "gold"], [392, 274, "teal"],
+      [294, 248, "teal"], [206, 224, "teal"],
+      // Cành & cụm Hoa Hạnh Nhân trên nắp
+      [286, 173, "blush"], [332, 158, "ivory"], [365, 194, "blush"], [404, 169, "ivory"],
+      [452, 178, "blush"], [484, 200, "ivory"], [544, 212, "teal"], [432, 235, "ivory"],
+      [336, 243, "blush"], [382, 266, "ivory"], [512, 246, "ivory"], [222, 204, "ivory"],
+      // Gờ cạnh nắp & viền thân thiếc đồng
+      [142, 238, "gold"], [242, 264, "gold"], [356, 294, "gold"], [484, 324, "gold"],
+      [576, 278, "gold"], [658, 236, "gold"],
+      [144, 344, "gold"], [246, 378, "gold"], [368, 412, "gold"], [484, 442, "gold"],
+      [582, 392, "gold"], [652, 342, "gold"], [485, 378, "gold"],
+      // Chốt mây bạc & ổ khóa hồng "tree"
+      [309, 268, "ivory"], [309, 314, "blush"], [284, 354, "blush"],
+      [334, 354, "blush"], [306, 394, "blush"], [286, 414, "blush"], [330, 414, "blush"],
     ];
+
+    /* ========================================================================
+       Kho Sprite dựng sẵn trên offscreen canvas (0 lần gọi createRadialGradient mỗi frame!)
+       ======================================================================== */
+    function makeGlowSprite(size, stops) {
+      const c = document.createElement("canvas");
+      c.width = c.height = size;
+      const g = c.getContext("2d");
+      const r = size * 0.5;
+      const grad = g.createRadialGradient(r, r, 0, r, r, r);
+      stops.forEach(([off, col]) => grad.addColorStop(off, col));
+      g.fillStyle = grad;
+      g.fillRect(0, 0, size, size);
+      return c;
+    }
+
+    function makeMistSprite() {
+      const s = 144;
+      const c = document.createElement("canvas");
+      c.width = c.height = s;
+      const g = c.getContext("2d");
+      const puffs = [
+        [72, 72, 66, "rgba(246, 224, 182, 0.24)", "rgba(218, 178, 120, 0.08)"],
+        [52, 64, 44, "rgba(255, 238, 198, 0.18)", "rgba(214, 176, 124, 0.06)"],
+        [92, 74, 42, "rgba(220, 206, 186, 0.16)", "rgba(184, 162, 134, 0.05)"],
+      ];
+      puffs.forEach(([x, y, r, c0, c1]) => {
+        const gr = g.createRadialGradient(x, y, r * 0.06, x, y, r);
+        gr.addColorStop(0, c0);
+        gr.addColorStop(0.5, c1);
+        gr.addColorStop(1, "rgba(214, 176, 124, 0)");
+        g.fillStyle = gr;
+        g.beginPath();
+        g.arc(x, y, r, 0, TAU);
+        g.fill();
+      });
+      return c;
+    }
+
+    function makeStarSprite(size = 64) {
+      const c = document.createElement("canvas");
+      c.width = c.height = size;
+      const g = c.getContext("2d");
+      const mid = size * 0.5;
+      const r = size * 0.44;
+      const halo = g.createRadialGradient(mid, mid, 0, mid, mid, r * 0.78);
+      halo.addColorStop(0, "rgba(255, 250, 230, 0.92)");
+      halo.addColorStop(0.38, "rgba(248, 212, 138, 0.36)");
+      halo.addColorStop(1, "rgba(248, 212, 138, 0)");
+      g.fillStyle = halo;
+      g.beginPath();
+      g.arc(mid, mid, r * 0.78, 0, TAU);
+      g.fill();
+
+      g.fillStyle = "#fff8e4";
+      g.beginPath();
+      g.moveTo(mid, mid - r);
+      g.quadraticCurveTo(mid + r * 0.08, mid - r * 0.08, mid + r, mid);
+      g.quadraticCurveTo(mid + r * 0.08, mid + r * 0.08, mid, mid + r);
+      g.quadraticCurveTo(mid - r * 0.08, mid + r * 0.08, mid - r, mid);
+      g.quadraticCurveTo(mid - r * 0.08, mid - r * 0.08, mid, mid - r);
+      g.closePath();
+      g.fill();
+      return c;
+    }
+
+    function makePetalSprite(blush) {
+      const w = 40;
+      const h = 30;
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const g = c.getContext("2d");
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const s = 15;
+      const grad = g.createRadialGradient(cx - s * 0.2, cy, 1, cx, cy, s);
+      if (blush) {
+        grad.addColorStop(0, "#fff5f7");
+        grad.addColorStop(0.65, "#f2ccd4");
+        grad.addColorStop(1, "#d99ea9");
+      } else {
+        grad.addColorStop(0, "#fffcf2");
+        grad.addColorStop(0.65, "#f2ead8");
+        grad.addColorStop(1, "#d6dfd9");
+      }
+      g.fillStyle = grad;
+      g.beginPath();
+      g.moveTo(cx - s * 0.85, cy);
+      g.bezierCurveTo(cx - s * 0.35, cy - s * 0.72, cx + s * 0.65, cy - s * 0.56, cx + s * 0.9, cy);
+      g.bezierCurveTo(cx + s * 0.65, cy + s * 0.56, cx - s * 0.35, cy + s * 0.72, cx - s * 0.85, cy);
+      g.closePath();
+      g.fill();
+      return c;
+    }
+
+    const glowSprites = {
+      gold: makeGlowSprite(48, [
+        [0, "rgba(255, 252, 236, 0.98)"],
+        [0.28, "rgba(255, 224, 152, 0.62)"],
+        [0.62, "rgba(226, 168, 88, 0.22)"],
+        [1, "rgba(226, 168, 88, 0)"],
+      ]),
+      ivory: makeGlowSprite(48, [
+        [0, "rgba(255, 252, 244, 0.96)"],
+        [0.32, "rgba(244, 226, 192, 0.56)"],
+        [0.68, "rgba(214, 186, 144, 0.16)"],
+        [1, "rgba(214, 186, 144, 0)"],
+      ]),
+      teal: makeGlowSprite(48, [
+        [0, "rgba(242, 253, 255, 0.95)"],
+        [0.32, "rgba(150, 218, 228, 0.58)"],
+        [0.68, "rgba(76, 156, 176, 0.18)"],
+        [1, "rgba(76, 156, 176, 0)"],
+      ]),
+      blush: makeGlowSprite(48, [
+        [0, "rgba(255, 246, 250, 0.96)"],
+        [0.32, "rgba(246, 196, 214, 0.56)"],
+        [0.68, "rgba(214, 134, 164, 0.18)"],
+        [1, "rgba(214, 134, 164, 0)"],
+      ]),
+      spine: makeGlowSprite(96, [
+        [0, "rgba(255, 248, 222, 0.92)"],
+        [0.3, "rgba(248, 210, 138, 0.45)"],
+        [0.66, "rgba(220, 162, 86, 0.12)"],
+        [1, "rgba(220, 162, 86, 0)"],
+      ]),
+    };
+
+    const mistSprite = makeMistSprite();
+    const starSprite = makeStarSprite(64);
+    const petalSprites = {
+      ivory: makePetalSprite(false),
+      blush: makePetalSprite(true),
+    };
+
+    const TRAIL_COLORS = {
+      gold: "252, 218, 148",
+      ivory: "248, 236, 206",
+      teal: "162, 222, 232",
+      blush: "248, 202, 220",
+    };
+
+    // Lấy mẫu sẵn tọa độ 8 nét phác họa rương 1 lần lúc khởi tạo (0 lần gọi getPointAtLength mỗi frame!)
+    const TRACE_SAMPLES = 44;
+    const preSampledTraces = rimCorePaths.map((pathEl, idx) => {
+      const def = TRACE_PATHS_DEF[idx] || {};
+      const pts = [];
+      let totalLen = 0;
+      try { totalLen = pathEl.getTotalLength(); } catch (_) { return pts; }
+      if (!totalLen) return pts;
+      for (let s = 0; s <= TRACE_SAMPLES; s++) {
+        const pt = pathEl.getPointAtLength((totalLen * s) / TRACE_SAMPLES);
+        const sx = def.tx != null ? def.tx + pt.x * def.sc : pt.x;
+        const sy = def.ty != null ? def.ty + pt.y * def.sc : pt.y;
+        pts.push([sx, sy]);
+      }
+      return pts;
+    });
+
+    function sampleTraceAt(idx, u) {
+      const pts = preSampledTraces[idx];
+      if (!pts || !pts.length) return null;
+      const f = clamp(u, 0, 1) * (pts.length - 1);
+      const i0 = Math.floor(f);
+      const i1 = Math.min(pts.length - 1, i0 + 1);
+      const frac = f - i0;
+      return [lerp(pts[i0][0], pts[i1][0], frac), lerp(pts[i0][1], pts[i1][1], frac)];
+    }
 
     let W = 0;
     let H = 0;
-    let dpr = 1;
+    let dprFront = 1;
+    let dprBack = 1;
+    let isCompact = false;
     let destroyed = false;
     let rafId = null;
     let startTime = performance.now();
@@ -2642,8 +2860,11 @@ window.GiaiScenes = (() => {
     let latchPressFired = false;
     let shacklePopFired = false;
     let epilogueFired = false;
-    let currentViewBox = [...INTRO_VIEW];
+    let backCanvasClearedInEpilogue = false;
+    let currentViewBox = [...BASE_VIEW];
+    let lastViewBoxStr = "";
     let currentCaptionText = "";
+    let cachedStageBox = { left: 0, top: 0, width: 800, height: 600 };
 
     // Con lắc siêu nhỏ cho ổ khóa hồng & độ nhấn cận cảnh khi từng vòng số chốt đúng 3·3·3
     let pendAngle = 0;
@@ -2652,7 +2873,7 @@ window.GiaiScenes = (() => {
     let smoothPunch = 0;
     let shackleRecoil = 0;
 
-    // Thị sai 3D tương tác nhẹ theo con trỏ chuột ở màn lưu chiểu cuối
+    // Thị sai nhẹ CHỈ dành cho chuột trên máy tính ở màn kết (không rung lắc trên điện thoại)
     let ptrTargetX = 0;
     let ptrTargetY = 0;
     let ptrX = 0;
@@ -2662,6 +2883,7 @@ window.GiaiScenes = (() => {
     let bookEmbers = [];
     let emberSpawnAccum = 0;
     let cachedBookRect = null;
+    let bookRectMeasuredAt = 0;
     let activeDissolveRing = null;
     let activeDissolveP = 0;
 
@@ -2672,94 +2894,177 @@ window.GiaiScenes = (() => {
       targetPos: 20 + target,
     }));
 
+    function measureStageLayoutBox() {
+      if (!stageWrap || !scene) return;
+      // Dùng offset* (không bị biến dạng bởi CSS transform 3D) để neo tọa độ chính xác & không reflow trong RAF
+      let left = stageWrap.offsetLeft;
+      let top = stageWrap.offsetTop;
+      let p = stageWrap.offsetParent;
+      while (p && p !== scene) {
+        left += p.offsetLeft;
+        top += p.offsetTop;
+        p = p.offsetParent;
+      }
+      const width = stageWrap.offsetWidth || W * 0.85;
+      const height = stageWrap.offsetHeight || H * 0.72;
+      cachedStageBox = { left, top, width, height };
+    }
+
     function syncSize(redraw = true) {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
       W = scene.clientWidth || window.innerWidth;
       H = scene.clientHeight || window.innerHeight;
-      cvBack.width = Math.round(W * dpr);
-      cvBack.height = Math.round(H * dpr);
-      cvFront.width = Math.round(W * dpr);
-      cvFront.height = Math.round(H * dpr);
+      isCompact = W < 768 || Boolean(window.matchMedia && matchMedia("(pointer: coarse)").matches);
+      const rawDpr = window.devicePixelRatio || 1;
+      dprFront = Math.min(rawDpr, isCompact ? 1.5 : 2);
+      dprBack = Math.min(rawDpr, isCompact ? 1.0 : 1.35);
+
+      cvBack.width = Math.max(1, Math.round(W * dprBack));
+      cvBack.height = Math.max(1, Math.round(H * dprBack));
+      cvFront.width = Math.max(1, Math.round(W * dprFront));
+      cvFront.height = Math.max(1, Math.round(H * dprFront));
+
+      measureStageLayoutBox();
+      cachedBookRect = null;
+      backCanvasClearedInEpilogue = false;
+
       if (redraw && !destroyed && typeof drawCanvasStage === "function") {
         drawCanvasStage(lastDrawNow, 0);
       }
     }
 
-    // 36 hạt bụi sáng trong luồng đèn chiếu & 6 ngôi sao mảnh trầm lắng ở viền xa
-    const dustMotes = Array.from({ length: 36 }, () => ({
-      x: rand(0.14, 0.86),
+    syncSize(false);
+
+    // 22..34 hạt bụi sáng trong luồng đèn chiếu & 6 ngôi sao mảnh trầm lắng ở viền xa
+    const dustMotes = Array.from({ length: isCompact ? 22 : 34 }, () => ({
+      x: rand(0.12, 0.88),
       y: rand(0.08, 0.88),
-      vx: rand(-6, 6),
-      vy: rand(-14, -4),
-      r: rand(0.7, 1.85),
+      vx: rand(-5.5, 5.5),
+      vy: rand(-13, -4),
+      r: rand(1.1, 2.3),
       phase: rand(0, TAU),
-      speed: rand(0.9, 2.2),
+      speed: rand(0.85, 2.1),
       warm: Math.random() < 0.78,
     }));
 
     const quietStars = [
       { x: 0.13, y: 0.18, r: 12, speed: 1.1, p: 0.3 },
-      { x: 0.84, y: 0.16, r: 14, speed: 1.0, p: 1.8 },
+      { x: 0.85, y: 0.16, r: 14, speed: 1.0, p: 1.8 },
       { x: 0.09, y: 0.56, r: 9,  speed: 1.3, p: 2.9 },
       { x: 0.90, y: 0.54, r: 11, speed: 1.2, p: 4.1 },
       { x: 0.22, y: 0.78, r: 9,  speed: 1.4, p: 0.9 },
       { x: 0.77, y: 0.76, r: 10, speed: 1.1, p: 3.4 },
     ];
 
-    // 10 lá giấy mỏng mờ uốn cong nhẹ bóc từ viền ngoài đôi trang [20, 21] & tan dứt điểm trước khi rương hiện trọn
-    const dissolveLeaves = Array.from({ length: 10 }, (_, i) => {
-      const ang = (i / 10) * TAU + 0.35;
+    // 12..18 mảnh giấy mỏng uốn cong bóc dần từ 4 góc -> mép ngoài -> gần gáy của đôi trang [20, 21]
+    const leafCount = isCompact ? 12 : 18;
+    const dissolveLeaves = Array.from({ length: leafCount }, (_, i) => {
+      const wave = i / leafCount; // 0 = góc ngoài bóc sớm, 1 = sát gáy bóc muộn
+      const ang = (i * 2.399963) + 0.45; // góc vàng (golden angle) trải đều hữu cơ quanh viền sách
+      const rad = lerp(0.45, 0.14, wave);
       return {
-        delay: 0.16 + (i % 5) * 0.14 + Math.floor(i / 5) * 0.18,
-        dur: 1.38 + (i % 3) * 0.16,
-        rx: clamp(0.5 + Math.cos(ang) * 0.36 + rand(-0.05, 0.05), 0.1, 0.9),
-        ry: clamp(0.5 + Math.sin(ang) * 0.34 + rand(-0.05, 0.05), 0.12, 0.88),
-        driftX: Math.cos(ang) * rand(42, 86),
-        liftY: rand(95, 165),
+        delay: 0.24 + wave * 1.18 + rand(-0.04, 0.04),
+        dur: 1.35 + (i % 3) * 0.16,
+        rx: clamp(0.5 + Math.cos(ang) * rad, 0.08, 0.92),
+        ry: clamp(0.5 + Math.sin(ang) * rad * 0.94, 0.1, 0.9),
+        driftX: Math.cos(ang) * rand(36, 92),
+        liftY: rand(96, 178),
         swayAmp: rand(12, 26),
-        swayFreq: rand(1.2, 2.0),
+        swayFreq: rand(1.1, 1.9),
         swayPh: rand(0, TAU),
-        w: rand(26, 38),
-        h: rand(36, 52),
-        curl: rand(5, 10),
-        tilt0: rand(-0.35, 0.35),
-        vRot: rand(-0.9, 0.9),
-        flipFreq: rand(2.0, 3.2),
+        w: rand(22, 36),
+        h: rand(32, 48),
+        curl: rand(5, 11),
+        tilt0: rand(-0.42, 0.42),
+        vRot: rand(-1.05, 1.05),
+        flipFreq: rand(2.0, 3.4),
         flipPh: rand(0, TAU),
       };
     });
 
-    // 10 mảnh ký tự ký ức mảnh mai (Cormorant Garamond) thoát nhẹ khỏi trang chữ rồi tan hẳn vào bụi vàng
-    const MEMORY_TOKENS = ["Giải", "I", "II", "III", "IV", "V", "15·12", "16·01", "3", "·"];
+    // 7..11 làn sương giấy màu ngà vàng bốc lên mềm mại khi trang sách chuyển hóa thành ánh sáng
+    const mistCount = isCompact ? 7 : 11;
+    const dissolveMists = Array.from({ length: mistCount }, (_, i) => {
+      const frac = i / Math.max(1, mistCount - 1);
+      const side = (i % 2 === 0 ? -1 : 1) * rand(0.06, 0.34);
+      return {
+        delay: 0.22 + frac * 1.25,
+        dur: 1.95 + (i % 3) * 0.24,
+        rx: clamp(0.5 + side, 0.15, 0.85),
+        ry: clamp(0.28 + (i % 4) * 0.16 + rand(-0.04, 0.04), 0.2, 0.82),
+        dx: side * rand(45, 95),
+        lift: rand(70, 140),
+        size0: rand(88, 138),
+        size1: rand(165, 240),
+        rot0: rand(0, TAU),
+        vRot: rand(-0.28, 0.28),
+        alpha: rand(0.32, 0.56),
+      };
+    });
+
+    // Ký tự ký ức (Cormorant Garamond) dựng sẵn thành sprite để kéo 60fps không khựng font trên điện thoại
+    const MEMORY_TOKENS = isCompact
+      ? ["Giải", "I", "II", "III", "IV", "V", "15·12", "16·01", "3·3·3"]
+      : ["Giải", "I", "II", "III", "IV", "V", "15·12", "16·01", "3·3·3", "pu", "·", "—"];
+
+    function makeGlyphSprite(text, fontSize) {
+      const pad = 16;
+      const c = document.createElement("canvas");
+      const g = c.getContext("2d");
+      const px = Math.round(fontSize * 2);
+      g.font = `italic 500 ${px}px "Cormorant Garamond", Georgia, serif`;
+      const m = g.measureText(text);
+      c.width = Math.max(32, Math.ceil(m.width + pad * 2));
+      c.height = Math.max(32, Math.ceil(px * 1.45 + pad * 2));
+      g.font = `italic 500 ${px}px "Cormorant Garamond", Georgia, serif`;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.shadowColor = "rgba(255, 224, 152, 0.55)";
+      g.shadowBlur = 10;
+      g.fillStyle = "rgba(252, 236, 198, 0.95)";
+      g.fillText(text, c.width * 0.5, c.height * 0.5);
+      return c;
+    }
+
     const memoryGlyphs = MEMORY_TOKENS.map((text, i) => {
       const side = i % 2 === 0 ? -1 : 1;
       const frac = i / Math.max(1, MEMORY_TOKENS.length - 1);
+      const size = text.length > 2 ? rand(15, 19) : rand(16, 22);
       return {
         text,
-        delay: 0.24 + frac * 0.92,
-        dur: 1.18 + (i % 3) * 0.14,
-        rx: clamp(0.5 + side * rand(0.1, 0.36), 0.12, 0.88),
-        ry: clamp(0.24 + (i % 5) * 0.13 + rand(-0.04, 0.04), 0.16, 0.84),
-        dx: side * rand(16, 44),
-        lift: rand(60, 118),
-        size: text.length > 2 ? rand(14, 18) : rand(15, 21),
+        size,
+        sprite: makeGlyphSprite(text, size),
+        delay: 0.2 + frac * 0.96,
+        dur: 1.28 + (i % 3) * 0.14,
+        rx: clamp(0.5 + side * rand(0.08, 0.35), 0.12, 0.88),
+        ry: clamp(0.22 + (i % 5) * 0.14 + rand(-0.04, 0.04), 0.16, 0.84),
+        dx: side * rand(18, 48),
+        lift: rand(68, 128),
         swayPh: rand(0, TAU),
       };
     });
 
-    // 18 cánh hoa Hạnh Nhân tông trắng ngà & phớt hồng chỉ nhẹ nhàng bay lên từ lòng rương khi mở nắp
-    const almondPetals = Array.from({ length: 18 }, () => ({
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (destroyed) return;
+        memoryGlyphs.forEach((g) => {
+          g.sprite = makeGlyphSprite(g.text, g.size);
+        });
+      });
+    }
+
+    // 14..20 cánh hoa Hạnh Nhân trắng ngà & phớt hồng bay lên từ lòng rương khi mở nắp (dùng sprite dựng sẵn)
+    const almondPetals = Array.from({ length: isCompact ? 14 : 20 }, () => ({
       x: rand(0.32, 0.68),
-      y: rand(0.28, 0.68),
-      vx: rand(-14, 14),
-      vy: rand(-30, -12),
-      size: rand(4.6, 8.2),
+      y: rand(0.24, 0.66),
+      vx: rand(-12, 12),
+      vy: rand(-28, -11),
+      size: rand(12, 19),
       rot: rand(0, TAU),
-      vrot: rand(-1.3, 1.3),
+      vrot: rand(-1.25, 1.25),
       pitch: rand(0, TAU),
-      vpitch: rand(1.1, 2.5),
+      vpitch: rand(1.1, 2.4),
       blush: Math.random() < 0.45,
-      alpha: rand(0.48, 0.88),
+      alpha: rand(0.46, 0.84),
     }));
 
     function setCaption(txt) {
@@ -2779,7 +3084,10 @@ window.GiaiScenes = (() => {
 
     function setSvgViewBox(vb) {
       currentViewBox = vb;
-      svgEl.setAttribute("viewBox", vb.map((n) => n.toFixed(2)).join(" "));
+      const nextStr = `${vb[0].toFixed(2)} ${vb[1].toFixed(2)} ${vb[2].toFixed(2)} ${vb[3].toFixed(2)}`;
+      if (nextStr === lastViewBoxStr) return;
+      lastViewBoxStr = nextStr;
+      svgEl.setAttribute("viewBox", nextStr);
     }
 
     function flashWheelGlint(idx) {
@@ -2790,39 +3098,45 @@ window.GiaiScenes = (() => {
       g.classList.add("is-flashing");
     }
 
-    // Chuyển tọa độ từ SVG sang tọa độ thực trên màn hình canvas
+    // Chuyển tọa độ SVG sang canvas từ khung layout ổn định (không bị lệch do 3D tilt hay reflow mỗi frame!)
     function getChestAnchorOnScreen() {
-      const rect = svgEl.getBoundingClientRect();
-      const sceneRect = scene.getBoundingClientRect();
+      const scrollTop = scrollEl ? scrollEl.scrollTop : 0;
+      const box = cachedStageBox;
       const vw = currentViewBox[2];
       const vh = currentViewBox[3];
-      const fitScale = Math.min(rect.width / vw, rect.height / vh);
+      const fitScale = Math.min(box.width / vw, box.height / vh);
       const drawW = vw * fitScale;
       const drawH = vh * fitScale;
-      const offX = rect.left - sceneRect.left + (rect.width - drawW) * 0.5;
-      const offY = rect.top - sceneRect.top + (rect.height - drawH) * 0.5;
+      const offX = box.left + (box.width - drawW) * 0.5;
+      const offY = box.top - scrollTop + (box.height - drawH) * 0.5;
       const mapPt = (sx, sy) => ({
         x: offX + (sx - currentViewBox[0]) * fitScale,
         y: offY + (sy - currentViewBox[1]) * fitScale,
       });
-      const center = mapPt(404, 286);
-      const rightEdge = mapPt(645, 286);
-      const topEdge = mapPt(404, 154);
+      const center = mapPt(401, 250);
+      const mouth = mapPt(401, 222);
+      const rightEdge = mapPt(648, 250);
+      const topEdge = mapPt(401, 141);
       return {
         cx: center.x,
         cy: center.y,
-        rx: Math.max(115, Math.abs(rightEdge.x - center.x) * 1.18),
-        ry: Math.max(66, Math.abs(center.y - topEdge.y) * 1.0),
+        mouthX: mouth.x,
+        mouthY: mouth.y,
+        rx: Math.max(115, Math.abs(rightEdge.x - center.x) * 1.14),
+        ry: Math.max(66, Math.abs(center.y - topEdge.y) * 1.05),
         scale: fitScale,
         mapPt,
       };
     }
 
-    function readLiveBookRect() {
-      if (typeof getBookRect === "function") {
+    function readLiveBookRect(nowMs = performance.now()) {
+      // Chỉ đo lại tối đa mỗi 140ms lúc đầu rồi giữ ổn định suốt giai đoạn tan biến để tránh reflow liên tục
+      if (cachedBookRect && nowMs - bookRectMeasuredAt < 140) return cachedBookRect;
+      if (typeof getBookRect === "function" && activeDissolveP < 0.72) {
         const r = getBookRect();
         if (r && r.width > 40 && r.height > 40) {
           cachedBookRect = r;
+          bookRectMeasuredAt = nowMs;
           return r;
         }
       }
@@ -2832,75 +3146,77 @@ window.GiaiScenes = (() => {
       return { left: (W - fw) * 0.5, top: (H - fh) * 0.5, right: (W + fw) * 0.5, bottom: (H + fh) * 0.5, width: fw, height: fh };
     }
 
-    // Phát hạt tàn giấy ngà & bụi vàng hữu cơ bám theo vòng biên mềm đang co dần của quyển sách
-    function spawnEmberOnOrganicRim(ring, br, t) {
+    // Phát hạt tàn giấy ngà & bụi vàng hữu cơ bám theo đường biên uốn lượn đang tan dần của quyển sách
+    function spawnEmberOnOrganicRim(ring, br, t, p) {
       const theta = Math.random() * TAU;
-      const organicWave = 0.68 + 0.15 * Math.sin(3 * theta + t * 1.4) + 0.09 * Math.cos(5 * theta - t * 1.1);
-      const radialSpread = rand(0.62, 1.04) * organicWave;
+      const organicWave = 0.78 + 0.14 * Math.sin(3 * theta + t * 1.5) + 0.08 * Math.cos(5 * theta - t * 1.2);
+      const radialSpread = rand(0.74, 1.04) * organicWave;
       const sx = clamp(ring.cx + Math.cos(theta) * ring.rx * radialSpread, br.left - 8, br.right + 8);
       const sy = clamp(ring.cy + Math.sin(theta) * ring.ry * radialSpread, br.top - 8, br.bottom + 8);
       const outX = Math.cos(theta);
       const outY = Math.sin(theta);
       const target = CHEST_CONTOUR_TARGETS[Math.floor(Math.random() * CHEST_CONTOUR_TARGETS.length)];
-      const swirlSign = Math.random() < 0.5 ? 1 : -1;
-      const kindRoll = Math.random();
+      // Hai dòng xoáy thuận/nghịch mềm mại giúp luồng bụi vàng uốn thành dải lụa hội tụ về chiếc rương
+      const swirlSign = sx < ring.cx ? 1 : -1;
+      const sizeRoll = Math.random();
+      const baseKind = p < 0.35 && Math.random() < 0.42 ? "ivory" : "gold";
       bookEmbers.push({
         x: sx,
         y: sy,
-        px: sx,
-        py: sy,
-        vx: outX * rand(12, 42) + rand(-18, 18),
-        vy: outY * rand(8, 28) - rand(22, 56),
-        txSvg: target[0] + rand(-12, 12),
-        tySvg: target[1] + rand(-10, 10),
+        vx: outX * rand(14, 44) + rand(-16, 16),
+        vy: outY * rand(8, 26) - rand(24, 62),
+        txSvg: target[0] + rand(-9, 9),
+        tySvg: target[1] + rand(-8, 8),
+        baseKind,
+        targetKind: target[2] || "gold",
         age: 0,
-        bornAt: t,
-        life: rand(1.95, 3.0),
-        size: kindRoll < 0.24 ? rand(1.5, 2.35) : rand(0.7, 1.45),
-        swirl: swirlSign * rand(0.34, 0.88),
+        life: rand(2.15, 3.25),
+        size: sizeRoll < 0.2 ? rand(2.2, 3.2) : sizeRoll < 0.65 ? rand(1.2, 2.0) : rand(0.8, 1.25),
+        swirl: swirlSign * rand(0.42, 0.96),
         seed: rand(0, TAU),
-        tealShift: Math.random() < 0.36,
         arrived: 0,
+        flashPeak: 0,
       });
     }
 
-    function updateBookDissolve(t, dt) {
+    function updateBookDissolve(t, dt, nowMs) {
       if (epilogueFired) {
         activeDissolveRing = null;
         activeDissolveP = 1;
         return;
       }
 
-      // Khung giờ tan biến sách hữu cơ 2.25s (t = 0.25s -> 2.50s), co mềm từ 4 góc vào gáy sáng
-      if (t < 0.25) {
+      // Khung giờ tan biến sách hữu cơ 2.35s (t = 0.22s -> 2.57s), co mềm từ 4 góc vào gáy sáng
+      if (t < 0.22) {
         activeDissolveP = 0;
         activeDissolveRing = null;
-        readLiveBookRect();
+        readLiveBookRect(nowMs);
         onDissolveUpdate?.(0, W * 0.5, H * 0.5, W, H);
         return;
       }
 
-      if (t <= 2.54) {
-        const br = readLiveBookRect();
-        const rawP = clamp((t - 0.25) / 2.25, 0, 1);
+      if (t <= 2.60) {
+        const br = readLiveBookRect(nowMs);
+        const rawP = clamp((t - 0.22) / 2.35, 0, 1);
         const p = easeInOutSine(rawP);
         activeDissolveP = p;
 
         const cx = (br.left + br.right) * 0.5;
         const cy = (br.top + br.bottom) * 0.5 - p * 12;
-        const rx = lerp(br.width * 0.94, 14, Math.pow(p, 0.88));
-        const ry = lerp(br.height * 0.98, 18, Math.pow(p, 0.88));
+        const rx = lerp(br.width * 0.56, 10, Math.pow(p, 0.9));
+        const ry = lerp(br.height * 0.60, 14, Math.pow(p, 0.9));
         const ring = { cx, cy, rx, ry };
         activeDissolveRing = ring;
 
         onDissolveUpdate?.(p, cx, cy, rx, ry);
 
-        if (rawP > 0.02 && rawP < 0.94 && bookEmbers.length < 215 && dt > 0) {
-          const density = W < 640 ? 74 : 112;
-          emberSpawnAccum += density * dt * (1.15 - p * 0.45);
-          while (emberSpawnAccum >= 1 && bookEmbers.length < 215) {
+        const maxEmbers = isCompact ? 115 : 195;
+        if (rawP > 0.015 && rawP < 0.96 && bookEmbers.length < maxEmbers && dt > 0) {
+          const density = isCompact ? 68 : 112;
+          emberSpawnAccum += density * dt * (1.22 - p * 0.42);
+          while (emberSpawnAccum >= 1 && bookEmbers.length < maxEmbers) {
             emberSpawnAccum -= 1;
-            spawnEmberOnOrganicRim(ring, br, t);
+            spawnEmberOnOrganicRim(ring, br, t, p);
           }
         }
       } else {
@@ -2945,8 +3261,9 @@ window.GiaiScenes = (() => {
             flashWheelGlint(idx);
             pendVel += (idx % 2 === 0 ? 15 : -13);
             if (idx === targetDigits.length - 1) {
-              const pt = svgEl.getBoundingClientRect();
-              FX.sparkBurst(pt.left + pt.width * 0.54, pt.top + pt.height * 0.5, 20);
+              const anc = getChestAnchorOnScreen();
+              const pt = anc.mapPt(310, 386);
+              FX.sparkBurst(pt.x, pt.y, isCompact ? 14 : 20);
             }
           }
         } else {
@@ -2956,76 +3273,93 @@ window.GiaiScenes = (() => {
       });
     }
 
-    // Dần lộ diện từng lớp chất liệu chiếc rương & phác nét viền vàng ánh sáng (t = 1.85s -> 4.65s)
+    // Dần lộ diện từng lớp chất liệu chiếc rương & 8 đường nét kiến trúc ánh vàng (t = 1.85s -> 4.95s)
     function applyChestLayerReveal(t) {
       if (epilogueFired) return;
 
       // 1. Nền phòng trưng bày sẫm dần mượt mà sau lưng luồng hạt đang hội tụ
       if (backdropEl) {
-        const bgU = easeInOutSine(clamp((t - 1.55) / 1.55, 0, 1));
+        const bgU = easeInOutSine(clamp((t - 1.48) / 1.55, 0, 1));
         backdropEl.style.opacity = bgU.toFixed(3);
       }
 
-      // 2. Đường nét ánh vàng phác họa hình khối chiếc rương khi hạt sáng đổ về
+      // 2. Đường nét kiến trúc ánh vàng kép phác họa khung rương, cành hạnh nhân & ổ khóa
       if (rimTraceEl) {
-        if (t >= 1.82 && t <= 4.35) {
-          const fadeIn = easeOutCubic(clamp((t - 1.82) / 0.72, 0, 1));
-          const fadeOut = t > 3.05 ? 1 - easeInOutSine(clamp((t - 3.05) / 1.25, 0, 1)) : 1;
-          rimTraceEl.style.opacity = (fadeIn * fadeOut * 0.9).toFixed(3);
-          rimTracePaths.forEach((pathEl, idx) => {
-            const pU = easeInOutCubic(clamp((t - (1.84 + idx * 0.09)) / 1.18, 0, 1));
-            pathEl.style.strokeDashoffset = (100 * (1 - pU)).toFixed(2);
-          });
+        if (t >= 1.88 && t <= 4.45) {
+          const fadeIn = easeOutCubic(clamp((t - 1.88) / 0.68, 0, 1));
+          const fadeOut = t > 3.12 ? 1 - easeInOutSine(clamp((t - 3.12) / 1.28, 0, 1)) : 1;
+          rimTraceEl.style.opacity = (fadeIn * fadeOut * 0.94).toFixed(3);
+          for (let idx = 0; idx < rimCorePaths.length; idx++) {
+            const pU = easeInOutCubic(clamp((t - (1.90 + idx * 0.085)) / 1.15, 0, 1));
+            const dash = (100 * (1 - pU)).toFixed(2);
+            rimCorePaths[idx].style.strokeDashoffset = dash;
+            if (rimHaloPaths[idx]) rimHaloPaths[idx].style.strokeDashoffset = dash;
+          }
         } else {
           rimTraceEl.style.opacity = "0";
         }
       }
 
-      // 3. Lộ diện từng lớp: bóng bàn -> thân thiếc đen đồng -> nắp Hoa Hạnh Nhân -> ổ khóa hồng
-      if (t < 4.5) {
-        const sU = easeOutCubic(clamp((t - 1.85) / 1.2, 0, 1));
-        const bU = easeOutCubic(clamp((t - 2.15) / 1.3, 0, 1));
-        const lU = easeOutCubic(clamp((t - 2.38) / 1.35, 0, 1));
-        const pU = easeOutCubic(clamp((t - 2.74) / 1.15, 0, 1));
+      // 3. Lộ diện tuần tự có chiều sâu: bóng bàn -> thân thiếc đồng -> nền men ngọc lam -> hoa hạnh nhân -> ổ khóa hồng
+      if (t < 4.6) {
+        const sU = easeOutCubic(clamp((t - 1.94) / 1.15, 0, 1));
+        const bU = easeOutCubic(clamp((t - 2.20) / 1.28, 0, 1));
+        const lU = easeOutCubic(clamp((t - 2.44) / 1.32, 0, 1));
+        const artU = easeOutCubic(clamp((t - 2.72) / 1.32, 0, 1));
+        const pU = easeOutCubic(clamp((t - 2.86) / 1.18, 0, 1));
         if (shadowGroupEl) shadowGroupEl.style.opacity = sU.toFixed(3);
-        if (baseEl) baseEl.style.opacity = bU.toFixed(3);
+        if (baseBackEl) baseBackEl.style.opacity = bU.toFixed(3);
+        if (baseFrontEl) baseFrontEl.style.opacity = bU.toFixed(3);
         if (lidEl) lidEl.style.opacity = lU.toFixed(3);
+        if (lidArtEl) lidArtEl.style.opacity = artU.toFixed(3);
         if (padlockEl) padlockEl.style.opacity = pU.toFixed(3);
       } else {
         if (shadowGroupEl && shadowGroupEl.style.opacity !== "") shadowGroupEl.style.opacity = "";
-        if (baseEl && baseEl.style.opacity !== "") baseEl.style.opacity = "";
+        if (baseBackEl && baseBackEl.style.opacity !== "") baseBackEl.style.opacity = "";
+        if (baseFrontEl && baseFrontEl.style.opacity !== "") baseFrontEl.style.opacity = "";
         if (lidEl && lidEl.style.opacity !== "") lidEl.style.opacity = "";
+        if (lidArtEl && lidArtEl.style.opacity !== "") lidArtEl.style.opacity = "";
         if (padlockEl && padlockEl.style.opacity !== "") padlockEl.style.opacity = "";
       }
 
-      // 4. Điểm sao lóe kim loại mảnh tinh tế trên móc khóa mây mạ bạc
+      // 4. Hai điểm sao lóe kim loại thanh mảnh trên móc mây bạc & vai ổ khóa hồng
       if (haspGlintEl) {
-        if (t >= 3.65 && t <= 4.75) {
-          const gu = (t - 3.65) / 1.1;
+        if (t >= 3.62 && t <= 4.72) {
+          const gu = (t - 3.62) / 1.1;
           const pulse = Math.pow(Math.sin(gu * Math.PI), 1.8);
-          const sc = 0.4 + 0.58 * pulse;
-          const rot = lerp(8, 28, gu);
-          haspGlintEl.style.opacity = (pulse * 0.82).toFixed(3);
+          const sc = 0.36 + 0.66 * pulse;
+          const rot = lerp(8, 30, gu);
+          haspGlintEl.style.opacity = (pulse * 0.88).toFixed(3);
           haspGlintEl.setAttribute("transform", `translate(309, 272) rotate(${rot.toFixed(1)}) scale(${sc.toFixed(3)})`);
         } else {
           haspGlintEl.style.opacity = "0";
         }
       }
+      if (lockGlintEl) {
+        if (t >= 3.92 && t <= 4.92) {
+          const gu = (t - 3.92) / 1.0;
+          const pulse = Math.pow(Math.sin(gu * Math.PI), 1.9);
+          const sc = 0.35 + 0.6 * pulse;
+          const rot = lerp(-14, 18, gu);
+          lockGlintEl.style.opacity = (pulse * 0.78).toFixed(3);
+          lockGlintEl.setAttribute("transform", `translate(333, 353) rotate(${rot.toFixed(1)}) scale(${sc.toFixed(3)})`);
+        } else {
+          lockGlintEl.style.opacity = "0";
+        }
+      }
     }
 
-    // Đạo diễn góc máy nghệ thuật (SVG viewBox + Camera 3D Perspective + Focus Pull + Light Sweep)
+    // Đạo diễn góc máy thuần GPU (tĩnh viewBox trong Hồi II, Hồi IV & Epilogue; không dùng filter: blur() gây giật!)
     function applyCameraChoreography(t, dt) {
-      const targetPunch = lockedCount * 3.8;
+      const targetPunch = lockedCount * 0.022;
       smoothPunch += (targetPunch - smoothPunch) * Math.min(1, dt * 6.5);
       shackleRecoil *= Math.exp(-7.5 * dt);
 
       ptrX += (ptrTargetX - ptrX) * Math.min(1, dt * 4.5);
       ptrY += (ptrTargetY - ptrY) * Math.min(1, dt * 4.5);
 
-      let vb = [...BASE_VIEW];
+      let vb = BASE_VIEW;
       let opacity = 0;
-      let blurPx = 0;
-      let bright = 1;
       let tx = 0;
       let ty = 0;
       let rx = 0;
@@ -3034,99 +3368,82 @@ window.GiaiScenes = (() => {
       let sc = 1;
       let macroFocus = 0;
 
-      if (t < 1.82) {
-        vb = [...INTRO_VIEW];
+      if (t < 1.88) {
+        vb = BASE_VIEW;
         opacity = 0;
-        blurPx = 8.5;
-        bright = 0.52;
         ty = 22;
-        rx = 10;
-        ry = -8.5;
-        sc = 0.95;
+        rx = 8;
+        ry = -6.5;
+        sc = 0.91;
       } else if (t < 5.2) {
-        // Hồi II: Kéo nét điện ảnh (rack-focus) từ nét phác vàng sang lớp sơn dầu Hoa Hạnh Nhân sắc nét
-        const uWrap = easeOutCubic(clamp((t - 1.82) / 0.72, 0, 1));
-        const uFocus = easeOutCubic(clamp((t - 1.98) / 1.95, 0, 1));
-        const uExpose = easeOutCubic(clamp((t - 1.95) / 2.35, 0, 1));
-        const uPan = easeInOutCubic(clamp((t - 2.22) / 2.92, 0, 1));
-        vb = INTRO_VIEW.map((v, i) => lerp(v, BASE_VIEW[i], uPan));
+        // Hồi II: Rương hội tụ và trồi lên mượt mà bằng transform GPU thuần (viewBox giữ tĩnh 100%)
+        const uWrap = easeOutCubic(clamp((t - 1.88) / 0.76, 0, 1));
+        const uRise = easeOutCubic(clamp((t - 1.95) / 2.25, 0, 1));
+        const uOrbit = easeInOutCubic(clamp((t - 2.10) / 3.05, 0, 1));
+        vb = BASE_VIEW;
         opacity = uWrap;
-        blurPx = lerp(8.5, 0, uFocus);
-        bright = lerp(0.56, 1.04, uExpose);
-        ty = lerp(22, 0, uFocus);
-        rx = lerp(9.5, 1.6, uPan);
-        ry = lerp(-8.5, 2.4, uPan);
-        sc = lerp(0.955, 1.0, uFocus);
+        ty = lerp(22, 0, uRise);
+        rx = lerp(7.8, 1.0, uOrbit);
+        ry = lerp(-6.5, 1.6, uOrbit);
+        sc = lerp(0.915, 1.0, uRise);
       } else if (t < 6.9) {
-        // Hồi III: Quỹ đạo máy quay cong chữ S dolly-in lướt qua hoa viền nắp & chốt bạc tới ổ khóa hồng
+        // Hồi III: Quỹ đạo máy quay cong chữ S dolly-in lướt qua hoa viền nắp tới ổ khóa hồng
         const u = easeInOutQuint(clamp((t - 5.2) / 1.7, 0, 1));
         const arcMid = [82, 174, 488, 378];
         vb = BASE_VIEW.map((v, i) => quadBezier(v, arcMid[i], LOCK_VIEW[i], u));
         opacity = 1;
-        bright = lerp(1.04, 1.02, u);
-        rx = lerp(1.6, 0.5, u) + Math.sin(u * Math.PI) * 2.4;
-        ry = lerp(2.4, 0, u) - Math.sin(u * Math.PI) * 5.2;
-        rz = -Math.sin(u * Math.PI) * 1.25;
+        rx = lerp(1.0, 0.3, u) + Math.sin(u * Math.PI) * 2.0;
+        ry = lerp(1.6, 0, u) - Math.sin(u * Math.PI) * 4.2;
+        rz = -Math.sin(u * Math.PI) * 1.0;
         macroFocus = u;
       } else if (t < 11.4) {
-        // Hồi IV: Cận cảnh sắc nét ổ khóa hồng 3·3·3 + nhịp máy thở nhẹ & nhấn sâu khi từng số khóa vào khớp
-        const breathX = Math.sin(t * 1.15) * 0.7;
-        const breathY = Math.cos(t * 0.92) * 0.55;
-        const punch = smoothPunch + shackleRecoil * 6;
-        vb = [
-          LOCK_VIEW[0] + punch * 0.5 + breathX,
-          LOCK_VIEW[1] + punch * 0.38 + breathY,
-          LOCK_VIEW[2] - punch,
-          LOCK_VIEW[3] - punch * 0.78,
-        ];
+        // Hồi IV: Cận cảnh sắc nét ổ khóa hồng 3·3·3 — viewBox TĨNH, nhịp thở & nhấn khóa bằng GPU scale/translate
+        vb = LOCK_VIEW;
         opacity = 1;
-        bright = 1.02 + shackleRecoil * 0.14;
-        rx = Math.sin(t * 0.8) * 0.45 - shackleRecoil * 1.4;
-        ry = Math.cos(t * 0.7) * 0.65;
-        rz = Math.sin(t * 0.55) * 0.25;
+        tx = Math.sin(t * 1.05) * 1.4;
+        ty = Math.cos(t * 0.88) * 1.2;
+        sc = 1 + smoothPunch + shackleRecoil * 0.032;
+        rx = Math.sin(t * 0.75) * 0.4 - shackleRecoil * 1.1;
+        ry = Math.cos(t * 0.65) * 0.5;
+        rz = Math.sin(t * 0.5) * 0.18;
         macroFocus = 1;
-      } else if (t < 12.85) {
-        // Hồi V: Rút máy quay nghệ thuật (crane pull-back) toàn cảnh chiếc rương từ từ mở nắp tỏa sáng
-        const u = easeInOutCubic(clamp((t - 11.4) / 1.45, 0, 1));
-        const startPunch = smoothPunch;
-        const fromV = [
-          LOCK_VIEW[0] + startPunch * 0.5,
-          LOCK_VIEW[1] + startPunch * 0.38,
-          LOCK_VIEW[2] - startPunch,
-          LOCK_VIEW[3] - startPunch * 0.78,
-        ];
-        const craneMid = [96, 128, 520, 404];
-        vb = fromV.map((v, i) => quadBezier(v, craneMid[i], EPILOGUE_VIEW[i], u));
+      } else if (t < 12.88) {
+        // Hồi V: Rút máy quay crane pull-back toàn cảnh chiếc rương từ từ mở nắp tỏa sáng cân đối
+        const u = easeInOutCubic(clamp((t - 11.4) / 1.48, 0, 1));
+        const craneMid = [96, 118, 520, 404];
+        vb = LOCK_VIEW.map((v, i) => quadBezier(v, craneMid[i], EPILOGUE_VIEW[i], u));
         opacity = 1;
-        bright = 1.03;
-        rx = Math.sin(u * Math.PI) * 4.5;
-        ry = Math.sin(u * Math.PI) * 3.2;
-        ty = Math.sin(u * Math.PI) * 6;
+        sc = lerp(1 + smoothPunch, 1, easeOutCubic(clamp(u * 1.6, 0, 1)));
+        rx = Math.sin(u * Math.PI) * 3.6;
+        ry = Math.sin(u * Math.PI) * 2.4;
+        ty = Math.sin(u * Math.PI) * 5;
         macroFocus = 1 - u;
       } else {
-        // Epilogue: Góc toàn cảnh cân bằng có nhịp thở & nghiêng 3D dịu nhẹ theo chuột
-        vb = [...EPILOGUE_VIEW];
+        // Epilogue: Cố định vững chãi & cân đối — ánh sáng gắn liền 1:1 với chiếc rương (không dao động rung lắc)
+        vb = EPILOGUE_VIEW;
         opacity = 1;
-        bright = 1.02;
-        rx = Math.sin(t * 0.75) * 0.55 - ptrY * 3.2;
-        ry = Math.cos(t * 0.6) * 0.75 + ptrX * 4.6;
+        if (!isCompact && (Math.abs(ptrX) > 0.002 || Math.abs(ptrY) > 0.002)) {
+          rx = -ptrY * 2.1;
+          ry = ptrX * 2.8;
+        }
         macroFocus = 0;
       }
 
       setSvgViewBox(vb);
 
       stageWrap.style.opacity = opacity.toFixed(3);
-      stageWrap.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
-      stageWrap.style.filter = blurPx > 0.08
-        ? `blur(${blurPx.toFixed(2)}px) brightness(${bright.toFixed(3)})`
-        : bright !== 1 ? `brightness(${bright.toFixed(3)})` : "";
+      if (epilogueFired && isCompact) {
+        stageWrap.style.transform = "translate3d(0, 0, 0)";
+      } else {
+        stageWrap.style.transform = `perspective(1400px) translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
+      }
 
-      // Dải ánh sáng bóng lướt mượt qua lớp sơn dầu nắp thiếc Hoa Hạnh Nhân trong Hồi II
+      // Dải ánh sáng phản quang mượt qua lớp sơn dầu nắp thiếc Hoa Hạnh Nhân trong Hồi II
       if (lidSheenEl) {
-        if (t >= 2.85 && t <= 4.95) {
-          const su = (t - 2.85) / 2.1;
+        if (t >= 3.05 && t <= 5.05) {
+          const su = (t - 3.05) / 2.0;
           const sx = lerp(-180, 680, easeInOutCubic(su));
-          const sop = Math.sin(su * Math.PI) * 0.74;
+          const sop = Math.sin(su * Math.PI) * 0.72;
           lidSheenEl.setAttribute("x", sx.toFixed(1));
           lidSheenEl.style.opacity = sop.toFixed(3);
         } else {
@@ -3137,151 +3454,174 @@ window.GiaiScenes = (() => {
       return macroFocus;
     }
 
-    function drawCrossStar(ctx, x, y, r, rot, alpha) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(rot);
-      ctx.globalAlpha = alpha;
-
-      const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.72);
-      glow.addColorStop(0, "rgba(255, 248, 224, 0.85)");
-      glow.addColorStop(0.4, "rgba(250, 212, 134, 0.28)");
-      glow.addColorStop(1, "rgba(250, 212, 134, 0)");
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 0.72, 0, TAU);
-      ctx.fill();
-
-      ctx.fillStyle = "#fff5d6";
-      ctx.beginPath();
-      ctx.moveTo(0, -r);
-      ctx.quadraticCurveTo(r * 0.08, -r * 0.08, r, 0);
-      ctx.quadraticCurveTo(r * 0.08, r * 0.08, 0, r);
-      ctx.quadraticCurveTo(-r * 0.08, r * 0.08, -r, 0);
-      ctx.quadraticCurveTo(-r * 0.08, -r * 0.08, 0, -r);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.restore();
-    }
-
-    // Luồng đèn chiếu phòng trưng bày chiếu chéo từ trên xuống tôn chiếc rương Hoa Hạnh Nhân
+    // Luồng đèn chiếu sân khấu cân đối theo tâm rương trong Hồi II–V, rút nhẹ khi Epilogue để ánh sáng SVG cố định dẫn chính
     function drawStageSpotlight(ctx, t, anchor, macroFocus) {
-      const fade = easeInOutSine(clamp((t - 1.35) / 1.75, 0, 1));
-      if (fade <= 0.01) return;
+      const fadeIn = easeInOutSine(clamp((t - 1.35) / 1.65, 0, 1));
+      const epFade = t > 12.1 ? clamp(1 - (t - 12.1) / 1.2, 0, 1) : 1;
+      const fade = fadeIn * epFade;
+      if (fade <= 0.01) return false;
 
-      const srcX = lerp(W * 0.34, W * 0.44, macroFocus);
-      const srcY = -H * 0.1;
       const dstX = anchor.cx;
-      const dstY = anchor.cy + 14 * anchor.scale;
-      const beamHalfW = lerp(Math.min(W * 0.36, 360), Math.min(W * 0.22, 220), macroFocus);
+      const dstY = anchor.cy;
+      const srcX = dstX;
+      const srcY = -H * 0.08;
+      const beamHalfW = lerp(Math.min(W * 0.34, 340), Math.min(W * 0.22, 220), macroFocus);
 
       ctx.save();
-      // Luồng đèn chiếu nghiêng thanh thoát
-      const beamGrad = ctx.createLinearGradient(srcX, srcY, dstX, dstY + 120);
-      beamGrad.addColorStop(0, `rgba(250, 228, 184, ${0.145 * fade})`);
-      beamGrad.addColorStop(0.55, `rgba(222, 188, 134, ${0.058 * fade})`);
+      const beamGrad = ctx.createLinearGradient(srcX, srcY, dstX, dstY + 135);
+      beamGrad.addColorStop(0, `rgba(250, 228, 184, ${0.125 * fade})`);
+      beamGrad.addColorStop(0.55, `rgba(222, 188, 134, ${0.048 * fade})`);
       beamGrad.addColorStop(1, "rgba(222, 188, 134, 0)");
       ctx.fillStyle = beamGrad;
       ctx.beginPath();
-      ctx.moveTo(srcX - 42, srcY);
-      ctx.lineTo(srcX + 42, srcY);
-      ctx.lineTo(dstX + beamHalfW, dstY + 130);
-      ctx.lineTo(dstX - beamHalfW, dstY + 130);
+      ctx.moveTo(srcX - 44, srcY);
+      ctx.lineTo(srcX + 44, srcY);
+      ctx.lineTo(dstX + beamHalfW, dstY + 135);
+      ctx.lineTo(dstX - beamHalfW, dstY + 135);
       ctx.closePath();
       ctx.fill();
 
-      // Vầng sáng hội tụ nhẹ ngay trên bề mặt khi bụi vàng tụ lại thành chiếc rương (t = 1.55s -> 3.45s)
-      if (t >= 1.5 && t <= 3.65) {
-        const convU = Math.sin(clamp((t - 1.5) / 2.15, 0, 1) * Math.PI);
-        const convR = Math.max(130, anchor.rx * 1.18);
-        const conv = ctx.createRadialGradient(dstX, dstY, 6, dstX, dstY, convR);
-        conv.addColorStop(0, `rgba(255, 236, 184, ${0.16 * convU})`);
-        conv.addColorStop(0.42, `rgba(186, 214, 218, ${0.075 * convU})`);
-        conv.addColorStop(1, "rgba(6, 5, 5, 0)");
-        ctx.fillStyle = conv;
-        ctx.beginPath();
-        ctx.arc(dstX, dstY, convR, 0, TAU);
-        ctx.fill();
+      // Vầng sáng hội tụ nhẹ khi bụi vàng tụ lại thành chiếc rương (t = 1.55s -> 3.65s)
+      if (t >= 1.5 && t <= 3.7) {
+        const convU = Math.sin(clamp((t - 1.5) / 2.2, 0, 1) * Math.PI);
+        const convR = Math.max(135, anchor.rx * 1.24);
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = 0.42 * convU;
+        ctx.drawImage(glowSprites.spine, dstX - convR, dstY - convR, convR * 2, convR * 2);
+        ctx.globalAlpha = 0.22 * convU;
+        const tealR = convR * 0.85;
+        ctx.drawImage(glowSprites.teal, dstX - tealR, dstY - tealR * 1.05, tealR * 2, tealR * 2);
       }
 
-      // Vầng sáng dịu quanh thân rương tạo chiều sâu chiaroscuro
-      const auraR = Math.max(180, anchor.rx * lerp(1.8, 1.35, macroFocus));
+      ctx.globalCompositeOperation = "source-over";
+      const auraR = Math.max(190, anchor.rx * lerp(1.72, 1.32, macroFocus));
       const aura = ctx.createRadialGradient(dstX, dstY - 12, 10, dstX, dstY, auraR);
-      aura.addColorStop(0, `rgba(244, 210, 152, ${(0.11 + 0.05 * macroFocus) * fade})`);
-      aura.addColorStop(0.5, `rgba(42, 74, 96, ${0.12 * fade})`);
+      aura.addColorStop(0, `rgba(244, 210, 152, ${(0.095 + 0.045 * macroFocus) * fade})`);
+      aura.addColorStop(0.52, `rgba(42, 74, 96, ${0.1 * fade})`);
       aura.addColorStop(1, "rgba(6, 5, 5, 0)");
       ctx.fillStyle = aura;
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
 
-      // Vài đốm sao mảnh tĩnh lặng ở vùng rìa xa
       const starDim = 1 - macroFocus * 0.65;
       quietStars.forEach((st) => {
         const pulse = 0.4 + 0.6 * Math.pow(Math.sin(t * st.speed + st.p), 2);
-        drawCrossStar(ctx, st.x * W, st.y * H, st.r * (0.85 + 0.25 * pulse), t * 0.04, pulse * 0.52 * fade * starDim);
+        const sz = st.r * 2.2 * (0.85 + 0.22 * pulse);
+        ctx.save();
+        ctx.globalAlpha = pulse * 0.52 * fade * starDim;
+        ctx.drawImage(starSprite, st.x * W - sz * 0.5, st.y * H - sz * 0.5, sz, sz);
+        ctx.restore();
       });
+
+      return true;
     }
 
-    // Quầng ánh nến ấm hữu cơ ở tâm gáy sách tan dần thành mây sáng (không đường kẻ thẳng)
-    function drawOrganicDissolveHalo(ctx, t) {
-      if (!activeDissolveRing || activeDissolveP <= 0.01 || activeDissolveP >= 0.98) return;
-      const env = Math.sin(clamp(activeDissolveP, 0, 1) * Math.PI);
-      if (env <= 0.02) return;
-      const { cx, cy, rx, ry } = activeDissolveRing;
+    // Quầng gáy sáng vàng ấm + viền lửa giấy hữu cơ uốn lượn + màn sương giấy mỏng khi sách tan biến
+    function drawOrganicDissolveAtmosphere(ctx, t, nowMs) {
+      if (t > 3.15) return;
+      const br = readLiveBookRect(nowMs);
+      const bx = (br.left + br.right) * 0.5;
+      const by = (br.top + br.bottom) * 0.5;
 
+      // 1. Sợi sáng gáy sách thức tỉnh & co dần thành lõi ánh sáng ở trung tâm (t = 0.04 -> 2.75s)
+      if (t >= 0.04 && t <= 2.75) {
+        const awakeIn = easeOutCubic(clamp((t - 0.04) / 0.45, 0, 1));
+        const collapseOut = t > 2.05 ? clamp(1 - (t - 2.05) / 0.68, 0, 1) : 1;
+        const spineAlpha = awakeIn * collapseOut;
+        if (spineAlpha > 0.01) {
+          const shrink = activeDissolveP;
+          const spineH = lerp(br.height * 1.06, 54, Math.pow(shrink, 1.15));
+          const spineW = lerp(34, 82, Math.sin(shrink * Math.PI));
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = spineAlpha * 0.48;
+          ctx.drawImage(glowSprites.spine, bx - spineW, by - spineH * 0.54, spineW * 2, spineH * 1.08);
+          ctx.globalAlpha = spineAlpha * 0.34;
+          ctx.drawImage(glowSprites.gold, bx - spineW * 0.42, by - spineH * 0.44, spineW * 0.84, spineH * 0.88);
+          ctx.restore();
+        }
+      }
+
+      // 2. Đường biên lửa giấy hữu cơ mềm (dùng sprite phát sáng dọc đường cong đa hài quanh trang đang tan)
+      if (activeDissolveRing && activeDissolveP > 0.02 && activeDissolveP < 0.96) {
+        const env = Math.sin(clamp(activeDissolveP, 0, 1) * Math.PI);
+        if (env > 0.02) {
+          const { cx, cy, rx, ry } = activeDissolveRing;
+          const nodes = isCompact ? 12 : 18;
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          for (let i = 0; i < nodes; i++) {
+            const theta = (i / nodes) * TAU + t * 0.22;
+            const wave = 0.84 + 0.12 * Math.sin(3 * theta + t * 1.6) + 0.07 * Math.cos(5 * theta - t * 1.1);
+            const px = cx + Math.cos(theta) * rx * wave;
+            const py = cy + Math.sin(theta) * ry * wave;
+            const sz = lerp(64, 34, activeDissolveP) * (0.82 + 0.28 * Math.sin(i * 1.9 + t * 2.5));
+            ctx.globalAlpha = env * 0.16;
+            ctx.drawImage(glowSprites.gold, px - sz * 0.5, py - sz * 0.5, sz, sz);
+          }
+          // Lõi sáng ấm ngay tâm sách khi 2 trang sách thu về gáy
+          const coreR = Math.max(76, Math.max(rx, ry) * 0.85);
+          ctx.globalAlpha = env * 0.28;
+          ctx.drawImage(glowSprites.spine, cx - coreR, cy - coreR, coreR * 2, coreR * 2);
+          ctx.restore();
+        }
+      }
+
+      // 3. Làn sương giấy màu ngà vàng bốc lên mềm mại tạo chiều sâu điện ảnh
+      const spreadScale = clamp(Math.min(W, 1100) / 920, 0.62, 1.0);
       ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      const haloR = Math.max(90, Math.max(rx, ry) * 0.95);
-      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, haloR);
-      grad.addColorStop(0, `rgba(255, 240, 198, ${0.14 * env})`);
-      grad.addColorStop(0.45, `rgba(232, 186, 114, ${0.065 * env})`);
-      grad.addColorStop(1, "rgba(232, 186, 114, 0)");
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(cx, cy, haloR, 0, TAU);
-      ctx.fill();
+      for (let i = 0; i < dissolveMists.length; i++) {
+        const m = dissolveMists[i];
+        const u = (t - m.delay) / m.dur;
+        if (u <= 0 || u >= 1) continue;
+        const fadeIn = easeOutCubic(clamp(u / 0.24, 0, 1));
+        const fadeOut = u > 0.42 ? Math.pow(1 - (u - 0.42) / 0.58, 1.55) : 1;
+        const alpha = m.alpha * fadeIn * fadeOut;
+        if (alpha <= 0.01) continue;
+
+        const mx = br.left + br.width * m.rx + m.dx * u * spreadScale;
+        const my = br.top + br.height * m.ry - m.lift * easeOutCubic(u) * spreadScale;
+        const sz = lerp(m.size0, m.size1, u) * spreadScale;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(mx, my);
+        ctx.rotate(m.rot0 + m.vRot * u);
+        ctx.drawImage(mistSprite, -sz * 0.5, -sz * 0.5, sz, sz);
+        ctx.restore();
+      }
       ctx.restore();
     }
 
-    // Đầu tia sáng li ti dẫn đầu từng nét vàng đang phác họa dáng chiếc rương & ổ khóa
+    // Đầu tia sáng sao chổi dẫn đường cho 8 nét vẽ kiến trúc rương (đọc tọa độ pre-sampled -> 0 reflow!)
     function drawRimTraceSparks(ctx, t, anchor) {
-      if (t < 1.84 || t > 3.28 || !anchor.mapPt || !rimTracePaths.length) return;
+      if (t < 1.90 || t > 3.75 || !anchor.mapPt) return;
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      rimTracePaths.forEach((pathEl, idx) => {
-        const pU = easeInOutCubic(clamp((t - (1.84 + idx * 0.09)) / 1.18, 0, 1));
-        if (pU <= 0.02 || pU >= 0.99) return;
-        let totalLen = 0;
-        try { totalLen = pathEl.getTotalLength(); } catch (_) { return; }
-        if (!totalLen) return;
-        const pt = pathEl.getPointAtLength(totalLen * pU);
-        const sx = idx === 4 ? 256 + pt.x * 0.95 : pt.x;
-        const sy = idx === 4 ? 300 + pt.y * 0.95 : pt.y;
-        const sc = anchor.mapPt(sx, sy);
-        const sparkAlpha = Math.sin(pU * Math.PI) * 0.9;
-        const r = 9 * clamp(anchor.scale, 0.55, 1.15);
-        const g = ctx.createRadialGradient(sc.x, sc.y, 0, sc.x, sc.y, r);
-        g.addColorStop(0, `rgba(255, 252, 238, ${sparkAlpha})`);
-        g.addColorStop(0.38, `rgba(242, 206, 138, ${sparkAlpha * 0.52})`);
-        g.addColorStop(1, "rgba(242, 206, 138, 0)");
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(sc.x, sc.y, r, 0, TAU);
-        ctx.fill();
-      });
+      const baseR = 20 * clamp(anchor.scale, 0.55, 1.15);
+      for (let idx = 0; idx < preSampledTraces.length; idx++) {
+        const pU = easeInOutCubic(clamp((t - (1.90 + idx * 0.085)) / 1.15, 0, 1));
+        if (pU <= 0.015 || pU >= 0.99) continue;
+        const pt = sampleTraceAt(idx, pU);
+        if (!pt) continue;
+        const sc = anchor.mapPt(pt[0], pt[1]);
+        const sparkAlpha = Math.sin(pU * Math.PI) * 0.95;
+        const sz = baseR * (idx === 0 || idx === 7 ? 1.18 : 0.92);
+        ctx.globalAlpha = sparkAlpha;
+        ctx.drawImage(starSprite, sc.x - sz * 0.5, sc.y - sz * 0.5, sz, sz);
+      }
       ctx.restore();
     }
 
-    // Cập nhật & vẽ các hạt bụi giấy ánh vàng bóc tách từ sách rồi uốn cong hội tụ về viền chiếc rương
+    // Cập nhật & vẽ luồng hạt bụi giấy vàng chuyển sắc ngọc lam / hồng phấn hội tụ về chiếc rương (100% sprite!)
     function drawDissolveEmbers(ctx, dt, t, anchor) {
       if (!bookEmbers.length) return;
-      if (t > 4.6) {
+      if (t > 4.65) {
         bookEmbers = [];
         return;
       }
 
-      const globalFade = t > 3.55 ? clamp(1 - (t - 3.55) / 0.85, 0, 1) : 1;
+      const globalFade = t > 3.55 ? clamp(1 - (t - 3.55) / 0.95, 0, 1) : 1;
       if (globalFade <= 0.01) {
         bookEmbers = [];
         return;
@@ -3289,20 +3629,20 @@ window.GiaiScenes = (() => {
 
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
+      ctx.lineCap = "round";
 
-      bookEmbers = bookEmbers.filter((e) => {
+      let writeIdx = 0;
+      for (let i = 0; i < bookEmbers.length; i++) {
+        const e = bookEmbers[i];
         e.age += dt;
-        if (e.age >= e.life) return false;
-        e.px = e.x;
-        e.py = e.y;
+        if (e.age >= e.life) continue;
 
         const lifeU = e.age / e.life;
-        // Gió xoáy curl-noise dịu nhẹ ở giai đoạn bóc khỏi mặt giấy
-        const curlX = Math.sin(e.y * 0.012 + t * 1.9 + e.seed) * 32;
-        const curlY = Math.cos(e.x * 0.012 - t * 1.6 + e.seed) * 26 - 18;
+        const curlX = Math.sin(e.y * 0.012 + t * 1.9 + e.seed) * 30;
+        const curlY = Math.cos(e.x * 0.012 - t * 1.6 + e.seed) * 24 - 18;
 
-        // Từ t >= 1.55s trở đi, các hạt bắt đầu uốn đường cong duyên dáng hội tụ về đường viền rương
-        const convergeGate = clamp((t - 1.55) / 0.85, 0, 1) * clamp((e.age - 0.35) / 0.55, 0, 1);
+        // Từ t >= 1.48s, các hạt uốn theo dải xoáy hội tụ mềm mại về đường nét & hoa văn trên chiếc rương
+        const convergeGate = clamp((t - 1.48) / 0.82, 0, 1) * clamp((e.age - 0.28) / 0.52, 0, 1);
 
         if (convergeGate > 0.01 && anchor.mapPt) {
           const dst = anchor.mapPt(e.txSvg, e.tySvg);
@@ -3311,87 +3651,92 @@ window.GiaiScenes = (() => {
           const dist = Math.hypot(dx, dy) + 0.001;
           const nx = dx / dist;
           const ny = dy / dist;
-          // Lực xoắn tiếp tuyến nhẹ giúp dòng hạt bay cong mềm như nét cọ ánh sáng
-          const tanX = -ny * e.swirl;
-          const tanY = nx * e.swirl;
-          const pull = (195 + 140 * convergeGate) * clamp(dist / 120, 0.28, 1.45);
-          e.vx += ((nx + tanX * clamp(dist / 160, 0, 1)) * pull + curlX * (1 - convergeGate)) * dt;
-          e.vy += ((ny + tanY * clamp(dist / 160, 0, 1)) * pull + curlY * (1 - convergeGate)) * dt;
-          const damp = Math.exp(-(2.2 + 2.4 * convergeGate) * dt);
+          const tanScale = clamp(dist / 155, 0, 1);
+          const tanX = -ny * e.swirl * tanScale;
+          const tanY = nx * e.swirl * tanScale;
+          const pull = (210 + 165 * convergeGate) * clamp(dist / 115, 0.3, 1.55);
+          e.vx += ((nx + tanX) * pull + curlX * (1 - convergeGate)) * dt;
+          e.vy += ((ny + tanY) * pull + curlY * (1 - convergeGate)) * dt;
+          const damp = Math.exp(-(2.25 + 2.55 * convergeGate) * dt);
           e.vx *= damp;
           e.vy *= damp;
-          if (dist < 18) e.arrived = Math.min(1, e.arrived + dt * 2.8);
+          if (dist < 18) {
+            if (e.arrived === 0) e.flashPeak = 1;
+            e.arrived = Math.min(1, e.arrived + dt * 2.9);
+          }
         } else {
           e.vx += curlX * dt;
           e.vy += curlY * dt;
-          const damp = Math.exp(-1.15 * dt);
+          const damp = Math.exp(-1.12 * dt);
           e.vx *= damp;
           e.vy *= damp;
         }
 
         e.x += e.vx * dt;
         e.y += e.vy * dt;
+        if (e.flashPeak > 0) e.flashPeak = Math.max(0, e.flashPeak - dt * 3.8);
 
         const fadeIn = clamp(lifeU / 0.14, 0, 1);
-        const fadeOut = lifeU > 0.65 ? Math.pow(1 - (lifeU - 0.65) / 0.35, 1.4) : 1;
-        const arriveFade = 1 - e.arrived * 0.85;
+        const fadeOut = lifeU > 0.68 ? Math.pow(1 - (lifeU - 0.68) / 0.32, 1.35) : 1;
+        const arriveFade = 1 - e.arrived * 0.88;
         const alpha = fadeIn * fadeOut * arriveFade * globalFade;
-        if (alpha <= 0.01) return e.arrived < 0.98;
+        if (alpha <= 0.01 && e.flashPeak <= 0.02) {
+          if (e.arrived >= 0.98) continue;
+        }
 
+        const paletteKey = convergeGate > 0.45 ? e.targetKind : e.baseKind;
         const speed = Math.hypot(e.vx, e.vy);
-        const tealMix = e.tealShift ? convergeGate * 0.72 : 0;
-        const rCol = Math.round(lerp(255, 198, tealMix));
-        const gCol = Math.round(lerp(236, 232, tealMix));
-        const bCol = Math.round(lerp(184, 238, tealMix));
 
-        // Đuôi ánh sáng mảnh khi hạt lướt cong về chiếc rương
-        if (speed > 28) {
-          const tailLen = Math.min(16, speed * 0.055);
-          const dirX = e.vx / speed;
-          const dirY = e.vy / speed;
-          const tGrad = ctx.createLinearGradient(e.x, e.y, e.x - dirX * tailLen, e.y - dirY * tailLen);
-          tGrad.addColorStop(0, `rgba(${rCol}, ${gCol}, ${bCol}, ${alpha * 0.65})`);
-          tGrad.addColorStop(1, `rgba(${rCol}, ${gCol}, ${bCol}, 0)`);
-          ctx.strokeStyle = tGrad;
-          ctx.lineWidth = Math.max(0.8, e.size * 0.72);
+        // Đuôi ánh sáng mảnh khi hạt uốn cong hội tụ (stroke đơn, 0 gradient allocation!)
+        if (speed > 32 && alpha > 0.04) {
+          const tailLen = Math.min(18, speed * 0.058);
+          const invSp = 1 / speed;
+          ctx.globalAlpha = alpha * 0.44;
+          ctx.strokeStyle = `rgb(${TRAIL_COLORS[paletteKey]})`;
+          ctx.lineWidth = Math.max(0.8, e.size * 0.62);
           ctx.beginPath();
           ctx.moveTo(e.x, e.y);
-          ctx.lineTo(e.x - dirX * tailLen, e.y - dirY * tailLen);
+          ctx.lineTo(e.x - e.vx * invSp * tailLen, e.y - e.vy * invSp * tailLen);
           ctx.stroke();
         }
 
-        // Hào quang mềm + lõi sao tinh tế
-        const haloR = e.size * (2.6 + e.arrived * 1.4);
-        const halo = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, haloR);
-        halo.addColorStop(0, `rgba(255, 250, 232, ${alpha * 0.92})`);
-        halo.addColorStop(0.38, `rgba(${rCol}, ${gCol}, ${bCol}, ${alpha * 0.42})`);
-        halo.addColorStop(1, `rgba(${rCol}, ${gCol}, ${bCol}, 0)`);
-        ctx.fillStyle = halo;
-        ctx.beginPath();
-        ctx.arc(e.x, e.y, haloR, 0, TAU);
-        ctx.fill();
+        // Vẽ hạt phát sáng bằng sprite dựng sẵn (siêu nhẹ trên GPU di động)
+        const sprite = glowSprites[paletteKey] || glowSprites.gold;
+        const haloD = e.size * (5.6 + e.arrived * 2.4);
+        ctx.globalAlpha = clamp(alpha * 0.95, 0, 1);
+        ctx.drawImage(sprite, e.x - haloD * 0.5, e.y - haloD * 0.5, haloD, haloD);
 
-        return e.arrived < 0.98;
-      });
+        // Chớp sao kết tinh nhỏ khi hạt chạm đúng viền chiếc rương
+        if (e.flashPeak > 0.04) {
+          const fSz = e.size * 7.5 * (0.65 + 0.35 * e.flashPeak);
+          ctx.globalAlpha = e.flashPeak * globalFade * 0.85;
+          ctx.drawImage(starSprite, e.x - fSz * 0.5, e.y - fSz * 0.5, fSz, fSz);
+        }
 
+        if (e.arrived < 0.98 || e.flashPeak > 0.04) {
+          bookEmbers[writeIdx++] = e;
+        }
+      }
+      bookEmbers.length = writeIdx;
       ctx.restore();
     }
 
-    // 10 lá giấy mỏng mờ bóc nhẹ từ viền đôi trang [20, 21] & tự tan vào bụi vàng trước khi rương hiện trọn
-    function drawDissolvingPages(ctx, t) {
-      if (t > 2.65) return;
-      const br = readLiveBookRect();
+    // Mảnh giấy mỏng uốn cong 3D bóc từng lớp từ viền sách + ký tự ký ức sprite bay lên rồi tan thành bụi vàng
+    function drawDissolvingPages(ctx, t, nowMs) {
+      if (t > 2.85) return;
+      const br = readLiveBookRect(nowMs);
       const spreadScale = clamp(Math.min(W, 1100) / 920, 0.62, 1.0);
-      const globalFade = t > 2.05 ? clamp(1 - (t - 2.05) / 0.55, 0, 1) : 1;
+      const globalFade = t > 2.15 ? clamp(1 - (t - 2.15) / 0.65, 0, 1) : 1;
 
-      dissolveLeaves.forEach((p, idx) => {
+      for (let idx = 0; idx < dissolveLeaves.length; idx++) {
+        const p = dissolveLeaves[idx];
         const u = (t - p.delay) / p.dur;
-        if (u <= 0 || u >= 1) return;
+        if (u <= 0 || u >= 1) continue;
 
-        const fadeIn = easeOutCubic(clamp(u / 0.18, 0, 1));
-        const fadeOut = u > 0.45 ? Math.pow(1 - (u - 0.45) / 0.55, 1.55) : 1;
-        const alpha = fadeIn * fadeOut * 0.66 * globalFade;
-        if (alpha <= 0.01) return;
+        const fadeIn = easeOutCubic(clamp(u / 0.16, 0, 1));
+        const fadeOut = u > 0.44 ? Math.pow(1 - (u - 0.44) / 0.56, 1.55) : 1;
+        const alpha = fadeIn * fadeOut * 0.72 * globalFade;
+        if (alpha <= 0.01) continue;
 
         const x0 = br.left + br.width * p.rx;
         const y0 = br.top + br.height * p.ry;
@@ -3401,12 +3746,13 @@ window.GiaiScenes = (() => {
         const cy = y0 - p.liftY * liftU * spreadScale;
         const rot = p.tilt0 + p.vRot * u;
 
-        const pw = p.w * (1 - u * 0.30) * spreadScale;
-        const ph = p.h * (1 - u * 0.24) * spreadScale;
+        const pw = p.w * (1 - u * 0.34) * spreadScale;
+        const ph = p.h * (1 - u * 0.28) * spreadScale;
         const cosFlip = Math.cos(u * p.flipFreq + p.flipPh);
         const flipScale = 0.24 + 0.76 * Math.abs(cosFlip);
         const litSide = cosFlip >= 0;
         const arch = p.curl * Math.sin(u * 4.4 + idx) * spreadScale;
+        const giltBoost = clamp((u - 0.28) / 0.44, 0, 1);
 
         ctx.save();
         ctx.translate(cx, cy);
@@ -3416,19 +3762,11 @@ window.GiaiScenes = (() => {
 
         const hw = pw * 0.5;
         const hh = ph * 0.5;
-        const tailAlpha = clamp(1 - Math.max(0, u - 0.35) * 1.45, 0.08, 0.88);
-        const grad = ctx.createLinearGradient(-hw, -hh, hw, hh);
-        if (litSide) {
-          grad.addColorStop(0, "rgba(253, 246, 232, 0.92)");
-          grad.addColorStop(0.58, `rgba(238, 222, 192, ${(0.78 * tailAlpha + 0.12).toFixed(2)})`);
-          grad.addColorStop(1, `rgba(216, 184, 134, ${(0.45 * tailAlpha).toFixed(2)})`);
-        } else {
-          grad.addColorStop(0, "rgba(232, 216, 188, 0.84)");
-          grad.addColorStop(0.55, `rgba(206, 182, 144, ${(0.72 * tailAlpha + 0.1).toFixed(2)})`);
-          grad.addColorStop(1, `rgba(176, 146, 102, ${(0.38 * tailAlpha).toFixed(2)})`);
-        }
+        // Màu giấy cotton ngà ấm chuyển dần sang vàng hổ phách trước khi hóa bụi (0 gradient allocation!)
+        ctx.fillStyle = litSide
+          ? (giltBoost > 0.5 ? "#f4dfb8" : "#f7efe0")
+          : (giltBoost > 0.5 ? "#dec08e" : "#e3d4b8");
 
-        ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.moveTo(-hw + arch * 0.35, -hh);
         ctx.quadraticCurveTo(arch * 0.16, -hh - Math.abs(arch) * 0.16, hw + arch * 0.35, -hh);
@@ -3438,163 +3776,129 @@ window.GiaiScenes = (() => {
         ctx.closePath();
         ctx.fill();
 
-        const giltBoost = clamp((u - 0.34) / 0.42, 0, 1);
-        ctx.strokeStyle = `rgba(246, 218, 158, ${(0.36 + 0.42 * giltBoost).toFixed(2)})`;
-        ctx.lineWidth = 0.75 + giltBoost * 0.65;
+        // Viền cháy sáng vàng ấm ôm quanh mép lá giấy đang tan
+        ctx.strokeStyle = `rgba(255, 224, 152, ${(0.38 + 0.52 * giltBoost).toFixed(2)})`;
+        ctx.lineWidth = 0.85 + giltBoost * 0.85;
         ctx.stroke();
 
-        ctx.globalAlpha = alpha * (litSide ? 0.24 : 0.14);
-        ctx.strokeStyle = "#5b452f";
-        ctx.lineWidth = 0.55;
-        for (let ln = -2; ln <= 2; ln++) {
-          const ly = ln * (ph * 0.14);
-          const lineW = ln === 2 ? hw * 0.3 : hw * 0.54;
+        // Các dòng chữ in mảnh mờ dần trước khi giấy hóa sáng
+        if (giltBoost < 0.85) {
+          ctx.globalAlpha = alpha * (1 - giltBoost) * (litSide ? 0.24 : 0.14);
+          ctx.strokeStyle = "#5b452f";
+          ctx.lineWidth = 0.55;
           ctx.beginPath();
-          ctx.moveTo(-hw * 0.54, ly);
-          ctx.lineTo(lineW, ly);
+          for (let ln = -2; ln <= 2; ln++) {
+            const ly = ln * (ph * 0.14);
+            const lineW = ln === 2 ? hw * 0.3 : hw * 0.54;
+            ctx.moveTo(-hw * 0.54, ly);
+            ctx.lineTo(lineW, ly);
+          }
           ctx.stroke();
         }
         ctx.restore();
-      });
+      }
 
-      // Các ký tự ký ức nhỏ bằng phông serif mảnh trôi lên từ trang sách rồi tan vào không khí
+      // Ký tự ký ức dựng sẵn bằng sprite (siêu mượt 60fps trên mọi màn hình)
       ctx.save();
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      memoryGlyphs.forEach((g) => {
+      for (let i = 0; i < memoryGlyphs.length; i++) {
+        const g = memoryGlyphs[i];
         const u = (t - g.delay) / g.dur;
-        if (u <= 0 || u >= 1) return;
-        const a = Math.sin(u * Math.PI) * 0.32 * globalFade;
-        if (a <= 0.01) return;
+        if (u <= 0 || u >= 1) continue;
+        const a = Math.sin(u * Math.PI) * 0.42 * globalFade;
+        if (a <= 0.01) continue;
         const gx = br.left + br.width * g.rx + g.dx * u + Math.sin(u * 3.6 + g.swayPh) * 9;
         const gy = br.top + br.height * g.ry - g.lift * easeOutCubic(u);
-        ctx.font = `italic 500 ${Math.round(g.size * spreadScale)}px "Cormorant Garamond", Georgia, serif`;
-        ctx.fillStyle = `rgba(244, 224, 182, ${a.toFixed(3)})`;
-        ctx.fillText(g.text, gx, gy);
-      });
-      ctx.restore();
-    }
-
-    function drawVolumetricChestRays(ctx, t, anchor) {
-      if (t < 11.75) return;
-      const openU = easeOutCubic(clamp((t - 11.75) / 1.45, 0, 1));
-      const ox = anchor.cx - 18 * anchor.scale;
-      const oy = anchor.cy - 20 * anchor.scale;
-
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      const rayAngles = [-0.46, -0.2, 0.05, 0.28, 0.5];
-      rayAngles.forEach((ang, i) => {
-        const sway = Math.sin(t * 0.72 + i * 1.4) * 0.035;
-        const a = ang + sway;
-        const len = Math.max(210, anchor.rx * (1.58 + (i % 2) * 0.28));
-        const wTop = (52 + i * 8) * (anchor.scale || 1);
-        const ex = ox + Math.sin(a) * len;
-        const ey = oy - Math.cos(a) * len;
-        const grad = ctx.createLinearGradient(ox, oy, ex, ey);
-        grad.addColorStop(0, `rgba(255, 234, 174, ${0.16 * openU})`);
-        grad.addColorStop(0.52, `rgba(244, 188, 128, ${0.065 * openU})`);
-        grad.addColorStop(1, "rgba(244, 188, 128, 0)");
-
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.moveTo(ox - 16 * anchor.scale, oy);
-        ctx.lineTo(ox + 16 * anchor.scale, oy);
-        ctx.lineTo(ex + wTop, ey);
-        ctx.lineTo(ex - wTop, ey);
-        ctx.closePath();
-        ctx.fill();
-      });
+        const drawScale = 0.5 * spreadScale * (0.94 + 0.12 * u);
+        const dw = g.sprite.width * drawScale;
+        const dh = g.sprite.height * drawScale;
+        ctx.globalAlpha = a;
+        ctx.drawImage(g.sprite, gx - dw * 0.5, gy - dh * 0.5, dw, dh);
+      }
       ctx.restore();
     }
 
     function drawAtmosphereParticles(ctx, dt, t, anchor) {
       const dustFade = clamp((t - 0.9) / 1.5, 0, 1);
       if (dustFade > 0.01) {
-        dustMotes.forEach((m) => {
-          m.x += (m.vx * dt) / Math.max(400, W);
-          m.y += (m.vy * dt) / Math.max(400, H);
-          if (m.y < 0.02) { m.y = 0.92; m.x = rand(0.14, 0.86); }
+        const invW = 1 / Math.max(400, W);
+        const invH = 1 / Math.max(400, H);
+        for (let i = 0; i < dustMotes.length; i++) {
+          const m = dustMotes[i];
+          m.x += m.vx * dt * invW;
+          m.y += m.vy * dt * invH;
+          if (m.y < 0.02) { m.y = 0.92; m.x = rand(0.12, 0.88); }
           if (m.x < 0.04) m.x = 0.96;
           if (m.x > 0.96) m.x = 0.04;
 
-          const tw = 0.32 + 0.68 * Math.pow(Math.sin(t * m.speed + m.phase), 2);
-          ctx.fillStyle = m.warm
-            ? `rgba(255, 236, 188, ${tw * 0.58 * dustFade})`
-            : `rgba(210, 230, 245, ${tw * 0.42 * dustFade})`;
-          ctx.beginPath();
-          ctx.arc(m.x * W, m.y * H, m.r, 0, TAU);
-          ctx.fill();
-        });
+          const tw = 0.3 + 0.7 * Math.pow(Math.sin(t * m.speed + m.phase), 2);
+          const sz = m.r * 5.2;
+          ctx.globalAlpha = tw * (m.warm ? 0.56 : 0.42) * dustFade;
+          ctx.drawImage(m.warm ? glowSprites.gold : glowSprites.teal, m.x * W - sz * 0.5, m.y * H - sz * 0.5, sz, sz);
+        }
+        ctx.globalAlpha = 1;
       }
 
-      // Chỉ khi nắp rương mở mới có những cánh hoa hạnh nhân trắng ngà / phớt hồng bay nhẹ lên từ luồng sáng
+      // Chỉ khi nắp rương mở mới có những cánh hoa hạnh nhân trắng ngà / phớt hồng bay nhẹ lên từ lòng rương
       if (t < 11.82) return;
       const petalFade = clamp((t - 11.82) / 1.15, 0, 1);
-      almondPetals.forEach((p) => {
-        const sway = Math.sin(t * 1.2 + p.pitch) * 14;
-        p.x += ((p.vx + sway) * dt) / Math.max(400, W);
-        p.y += (p.vy * dt) / Math.max(400, H);
+      const invW = 1 / Math.max(400, W);
+      const invH = 1 / Math.max(400, H);
+      for (let i = 0; i < almondPetals.length; i++) {
+        const p = almondPetals[i];
+        const sway = Math.sin(t * 1.2 + p.pitch) * 13;
+        p.x += (p.vx + sway) * dt * invW;
+        p.y += p.vy * dt * invH;
         p.rot += p.vrot * dt;
         p.pitch += p.vpitch * dt;
 
         if (p.y < 0.02) {
-          p.y = clamp(anchor.cy / H + rand(-0.05, 0.04), 0.16, 0.72);
-          p.x = clamp(anchor.cx / W + rand(-0.14, 0.14), 0.1, 0.9);
+          p.y = clamp(anchor.mouthY / H + rand(-0.04, 0.03), 0.14, 0.72);
+          p.x = clamp(anchor.mouthX / W + rand(-0.13, 0.13), 0.08, 0.92);
         }
 
         const px = p.x * W;
         const py = p.y * H;
+        const sprite = p.blush ? petalSprites.blush : petalSprites.ivory;
+        const wDraw = p.size;
+        const hDraw = p.size * 0.75;
+
         ctx.save();
         ctx.translate(px, py);
         ctx.rotate(p.rot);
         const foreshorten = 0.35 + 0.65 * Math.abs(Math.cos(p.pitch));
         ctx.scale(1, foreshorten);
-        ctx.globalAlpha = p.alpha * petalFade * 0.86;
-
-        const s = p.size;
-        const grad = ctx.createRadialGradient(-s * 0.2, 0, 0.5, 0, 0, s);
-        if (p.blush) {
-          grad.addColorStop(0, "#fff5f7");
-          grad.addColorStop(0.65, "#f2ccd4");
-          grad.addColorStop(1, "#d99ea9");
-        } else {
-          grad.addColorStop(0, "#fffcf2");
-          grad.addColorStop(0.65, "#f2ead8");
-          grad.addColorStop(1, "#d8dfda");
-        }
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.moveTo(-s * 0.85, 0);
-        ctx.bezierCurveTo(-s * 0.35, -s * 0.72, s * 0.65, -s * 0.56, s * 0.9, 0);
-        ctx.bezierCurveTo(s * 0.65, s * 0.56, -s * 0.35, s * 0.72, -s * 0.85, 0);
-        ctx.closePath();
-        ctx.fill();
+        ctx.globalAlpha = p.alpha * petalFade * 0.84;
+        ctx.drawImage(sprite, -wDraw * 0.5, -hDraw * 0.5, wDraw, hDraw);
         ctx.restore();
-      });
+      }
     }
 
     function drawCanvasStage(now, dt, macroFocus = 0) {
       lastDrawNow = now;
+      if (scene.classList.contains("is-admiring")) return;
       const t = (now - startTime) / 1000;
-
-      ctxBack.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctxBack.clearRect(0, 0, W, H);
-      ctxFront.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctxFront.clearRect(0, 0, W, H);
 
       const anchor = getChestAnchorOnScreen();
 
-      drawStageSpotlight(ctxBack, t, anchor, macroFocus);
-      drawOrganicDissolveHalo(ctxFront, t);
-      drawDissolvingPages(ctxFront, t);
+      // Canvas nền (cvBack): chỉ vẽ trong giai đoạn sân khấu; sang Epilogue tự tắt hẳn để tiết kiệm GPU điện thoại
+      if (!backCanvasClearedInEpilogue) {
+        ctxBack.setTransform(dprBack, 0, 0, dprBack, 0, 0);
+        ctxBack.clearRect(0, 0, W, H);
+        const drewBack = drawStageSpotlight(ctxBack, t, anchor, macroFocus);
+        if (!drewBack && epilogueFired && t > 13.35) {
+          backCanvasClearedInEpilogue = true;
+        }
+      }
+
+      ctxFront.setTransform(dprFront, 0, 0, dprFront, 0, 0);
+      ctxFront.clearRect(0, 0, W, H);
+
+      drawOrganicDissolveAtmosphere(ctxFront, t, now);
+      drawDissolvingPages(ctxFront, t, now);
       drawDissolveEmbers(ctxFront, dt, t, anchor);
       drawRimTraceSparks(ctxFront, t, anchor);
-      drawVolumetricChestRays(ctxFront, t, anchor);
       drawAtmosphereParticles(ctxFront, dt, t, anchor);
     }
-
-    syncSize(false);
 
     function finishToEpilogue(playChord = true) {
       if (epilogueFired || destroyed) return;
@@ -3610,9 +3914,12 @@ window.GiaiScenes = (() => {
       if (backdropEl) backdropEl.style.opacity = "1";
       if (rimTraceEl) rimTraceEl.style.opacity = "0";
       if (haspGlintEl) haspGlintEl.style.opacity = "0";
+      if (lockGlintEl) lockGlintEl.style.opacity = "0";
       if (shadowGroupEl) shadowGroupEl.style.opacity = "";
-      if (baseEl) baseEl.style.opacity = "";
+      if (baseBackEl) baseBackEl.style.opacity = "";
+      if (baseFrontEl) baseFrontEl.style.opacity = "";
       if (lidEl) lidEl.style.opacity = "";
+      if (lidArtEl) lidArtEl.style.opacity = "";
       if (padlockEl) padlockEl.style.opacity = "";
       padlockEl.classList.add("is-unlocked");
       lidEl.classList.add("is-open");
@@ -3620,7 +3927,6 @@ window.GiaiScenes = (() => {
       if (lidSheenEl) lidSheenEl.style.opacity = "0";
       setSvgViewBox(EPILOGUE_VIEW);
       stageWrap.style.opacity = "1";
-      stageWrap.style.filter = "";
       stageWrap.style.transform = "translate3d(0, 0, 0)";
 
       targetDigits.forEach((digit, idx) => {
@@ -3636,10 +3942,18 @@ window.GiaiScenes = (() => {
       onBookDissolve?.();
       if (playChord) SFX.finaleChord();
       cardEl.classList.add("is-shown");
+
+      // Cập nhật lại khung layout rương sau khi bố cục Epilogue ổn định
+      requestAnimationFrame(() => {
+        if (!destroyed) measureStageLayoutBox();
+      });
+      setTimeout(() => {
+        if (!destroyed) measureStageLayoutBox();
+      }, 980);
     }
 
     function skipToEpilogue() {
-      startTime = performance.now() - 13500;
+      startTime = performance.now() - 13800;
       finishToEpilogue(true);
     }
 
@@ -3652,6 +3966,7 @@ window.GiaiScenes = (() => {
       latchPressFired = false;
       shacklePopFired = false;
       epilogueFired = false;
+      backCanvasClearedInEpilogue = false;
       pendAngle = 0;
       pendVel = 0;
       lockedCount = 0;
@@ -3662,20 +3977,26 @@ window.GiaiScenes = (() => {
       activeDissolveRing = null;
       activeDissolveP = 0;
       cachedBookRect = null;
+      bookRectMeasuredAt = 0;
 
+      if (scrollEl) scrollEl.scrollTop = 0;
       cardEl.classList.remove("is-shown");
       scene.classList.remove("is-chest-open", "is-unlocked", "is-pressing-latch", "is-epilogue", "is-chest-visible", "is-letterboxed");
       if (backdropEl) backdropEl.style.opacity = "0";
       if (rimTraceEl) rimTraceEl.style.opacity = "0";
-      rimTracePaths.forEach((p) => { p.style.strokeDashoffset = "100"; });
+      rimCorePaths.forEach((p) => { p.style.strokeDashoffset = "100"; });
+      rimHaloPaths.forEach((p) => { p.style.strokeDashoffset = "100"; });
       if (haspGlintEl) haspGlintEl.style.opacity = "0";
+      if (lockGlintEl) lockGlintEl.style.opacity = "0";
       if (shadowGroupEl) shadowGroupEl.style.opacity = "0";
-      if (baseEl) baseEl.style.opacity = "0";
+      if (baseBackEl) baseBackEl.style.opacity = "0";
+      if (baseFrontEl) baseFrontEl.style.opacity = "0";
       if (lidEl) lidEl.style.opacity = "0";
+      if (lidArtEl) lidArtEl.style.opacity = "0";
       if (padlockEl) padlockEl.style.opacity = "0";
       padlockEl.classList.remove("is-unlocked");
       lidEl.classList.remove("is-open");
-      setSvgViewBox(INTRO_VIEW);
+      setSvgViewBox(BASE_VIEW);
       stageWrap.style.opacity = "0";
 
       targetDigits.forEach((digit, idx) => {
@@ -3688,21 +4009,28 @@ window.GiaiScenes = (() => {
 
       onPrepareReplay?.();
       setSkip?.(skipToEpilogue);
-      startTime = performance.now();
+      syncSize(false);
+      prevFrame = performance.now();
+      startTime = prevFrame;
+      if (!rafId) {
+        rafId = requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(() => {
+        if (!destroyed) measureStageLayoutBox();
+      });
     }
 
     const onPointerMove = (e) => {
-      if (!epilogueFired || destroyed) return;
-      const r = scene.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      ptrTargetX = clamp(((e.clientX - r.left) / r.width - 0.5) * 2, -1, 1);
-      ptrTargetY = clamp(((e.clientY - r.top) / r.height - 0.5) * 2, -1, 1);
+      if (!epilogueFired || destroyed || isCompact || e.pointerType !== "mouse") return;
+      if (!W || !H) return;
+      ptrTargetX = clamp((e.clientX / W - 0.5) * 2, -1, 1);
+      ptrTargetY = clamp((e.clientY / H - 0.5) * 2, -1, 1);
     };
     const onPointerLeave = () => {
       ptrTargetX = 0;
       ptrTargetY = 0;
     };
-    scene.addEventListener("pointermove", onPointerMove);
+    scene.addEventListener("pointermove", onPointerMove, { passive: true });
     scene.addEventListener("pointerleave", onPointerLeave);
 
     let prevFrame = performance.now();
@@ -3717,15 +4045,15 @@ window.GiaiScenes = (() => {
         scene.classList.add("is-letterboxed");
       }
 
-      updateBookDissolve(t, dt);
+      updateBookDissolve(t, dt, now);
 
-      if (t >= 2.02 && !chestRevealFired) {
+      if (t >= 2.04 && !chestRevealFired) {
         chestRevealFired = true;
         scene.classList.add("is-chest-visible");
         SFX.chestReveal();
       }
 
-      if (t >= 2.82 && !padlockSettleFired) {
+      if (t >= 2.90 && !padlockSettleFired) {
         padlockSettleFired = true;
         pendVel += 8.5;
       }
@@ -3736,14 +4064,14 @@ window.GiaiScenes = (() => {
       if (t >= 6.9) updateDialWheels(t);
 
       // Dao động con lắc nhẹ có hồn ở ổ khóa hồng
-      if (pendulumEl) {
-        if (t >= 2.75 && t < 11.78) {
+      if (pendulumEl && !epilogueFired) {
+        if (t >= 2.82 && t < 11.78) {
           const gentleAir = Math.sin(t * 1.45) * (1 - macroFocus * 0.65) * 0.9;
           const force = (-pendAngle + gentleAir) * 26;
           pendVel = (pendVel + force * dt) * Math.exp(-3.8 * dt);
           pendAngle += pendVel * dt;
           pendulumEl.setAttribute("transform", `rotate(${pendAngle.toFixed(2)} 53 18)`);
-        } else if (t >= 11.78) {
+        } else if (t >= 11.78 && Math.abs(pendAngle) > 0.02) {
           pendAngle *= Math.exp(-6 * dt);
           pendulumEl.setAttribute("transform", `rotate(${pendAngle.toFixed(2)} 53 18)`);
         }
@@ -3761,8 +4089,9 @@ window.GiaiScenes = (() => {
         padlockEl.classList.add("is-unlocked");
         pendVel -= 22;
         SFX.padlockOpen();
-        const r = svgEl.getBoundingClientRect();
-        FX.sparkBurst(r.left + r.width * 0.5, r.top + r.height * 0.42, 24);
+        const anc = getChestAnchorOnScreen();
+        const pt = anc.mapPt(310, 326);
+        FX.sparkBurst(pt.x, pt.y, isCompact ? 16 : 24);
       }
 
       if (t >= 11.78) {
@@ -3774,7 +4103,7 @@ window.GiaiScenes = (() => {
       }
 
       if (!epilogueFired) {
-        if (t < 2.15) setCaption("Trang cuối khép lại — những dòng chữ khẽ tan thành bụi vàng bay lên...");
+        if (t < 2.2) setCaption("Trang cuối khép lại — những dòng chữ khẽ tan thành bụi vàng bay lên...");
         else if (t < 5.2) setCaption("Ánh sáng hội tụ, phác nên dáng hình chiếc rương Hoa Hạnh Nhân...");
         else if (t < 6.9) setCaption("Ánh nhìn khẽ tiến lại gần ổ khóa hồng mang bí mật cuối cùng...");
         else if (t < 10.75) setCaption(`Từng vòng số khẽ xoay về đúng mật mã ${targetDigits.join(" · ")}...`);
