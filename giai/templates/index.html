@@ -3,33 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#07060c">
+  <meta name="theme-color" content="#090807">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <title>Giải — pupu’s gift</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Courier+Prime:wght@400;700&family=Lora:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Lora:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap" rel="stylesheet">
   <link rel="preload" as="image" href="{{ assets.coverFront }}">
   <link rel="preload" as="image" href="{{ assets.coverBack }}">
+  <link rel="stylesheet" href="{{ url_for('giai.static', filename='css/tokens.css') }}">
   <link rel="stylesheet" href="{{ url_for('giai.static', filename='css/style.css') }}">
   <link rel="stylesheet" href="{{ url_for('giai.static', filename='css/scenes.css') }}">
   <link rel="stylesheet" href="{{ url_for('giai.static', filename='css/solutions.css') }}">
 </head>
 <body>
   <div class="theater" id="theater">
-    <!-- Bụi sáng hoài niệm & ánh nến nền -->
+    <!-- Khí quyển phòng đọc sách trầm ấm -->
     <canvas class="dust" id="dust" aria-hidden="true"></canvas>
     <div class="glow" id="glow" aria-hidden="true"></div>
     <div class="projector-beam" aria-hidden="true"></div>
 
     <!-- Sân khấu quyển sách 3D -->
-    <div class="viewport" id="viewport">
+    <main class="viewport" id="viewport" aria-label="Quyển sách Giải">
       <div class="camera" id="camera">
         <div class="book" id="book">
-          <!-- Bóng đổ mềm dưới quyển sách -->
           <div class="book-shadow" id="bookShadow" aria-hidden="true"></div>
 
-          <!-- Khối sách đóng 6 mặt (dùng cho cảnh xoay mở đầu & đóng bìa sau kết thúc) -->
+          <!-- Khối sách đóng 6 mặt kín khít -->
           <div class="closed" id="closed">
             <div class="closed__face closed__front">
               <img src="{{ assets.coverFront }}" alt="Bìa trước quyển sách Giải" draggable="false">
@@ -40,27 +40,27 @@
               <span class="cover-sheen" aria-hidden="true"></span>
             </div>
             <div class="closed__face closed__spine">
-              <span class="spine__orn">✦</span>
+              <span class="spine__index">I–V</span>
               <span class="spine__title">Giải</span>
-              <span class="spine__sub">pupu’s gift · dphat</span>
+              <span class="spine__sub">pupu’s gift</span>
             </div>
             <div class="closed__face closed__fore"></div>
             <div class="closed__face closed__top"></div>
             <div class="closed__face closed__bottom"></div>
           </div>
 
-          <!-- Bìa cứng lót phía sau khi mở sách -->
+          <!-- Bìa cứng vải buckram & xấp giấy hai bên -->
           <div class="board board--left" aria-hidden="true"></div>
           <div class="board board--right" aria-hidden="true"></div>
           <div class="stack stack--left" aria-hidden="true"></div>
           <div class="stack stack--right" aria-hidden="true"></div>
           <div class="gutter" aria-hidden="true"></div>
 
-          <!-- Trang trái / trang phải hiện tại -->
+          <!-- Đôi trang sách hiện tại -->
           <div class="page page--left" id="pageL"></div>
           <div class="page page--right" id="pageR"></div>
 
-          <!-- Tờ giấy động lật 3D qua giữa (có lớp đổ bóng riêng tối ưu GPU) -->
+          <!-- Tờ giấy động lật 3D -->
           <div class="leaf" id="leaf">
             <div class="leaf__face leaf__front">
               <div class="leaf__content" id="leafFront" style="width:100%;height:100%"></div>
@@ -73,86 +73,90 @@
           </div>
         </div>
       </div>
-    </div>
+    </main>
 
-    <!-- Lớp nhập mật mã nổi trên trang sách đang mờ dần -->
+    <!-- Phiếu giải mã giấy ngà (Archival Cipher Slip) tiệp cùng chất liệu sách -->
     <div class="gate-layer" id="gate-layer" aria-hidden="true">
-      <form class="gate-card" id="gate-form" autocomplete="off" novalidate>
-        <p class="gate-card__chapter" id="gate-chapter"></p>
-        <h3 class="gate-card__label" id="gate-label">Manh mối</h3>
-        <p class="gate-card__hint" id="gate-hint"></p>
+      <form class="gate-slip" id="gate-form" autocomplete="off" novalidate>
+        <div class="gate-slip__frame">
+          <p class="gate-slip__chapter" id="gate-chapter"></p>
+          <label class="gate-slip__label" id="gate-label" for="gate-input">Con số manh mối</label>
+          <p class="gate-slip__hint" id="gate-hint"></p>
 
-        <div class="gate-input-wrap">
-          <input
-            class="gate-input"
-            id="gate-input"
-            type="text"
-            inputmode="numeric"
-            pattern="[0-9]*"
-            maxlength="8"
-            placeholder="••••"
-            aria-label="Nhập con số bí mật"
-            spellcheck="false"
-          >
-          <span class="gate-input__bar" aria-hidden="true"></span>
-        </div>
+          <div class="gate-input-wrap">
+            <input
+              class="gate-input"
+              id="gate-input"
+              type="text"
+              inputmode="numeric"
+              maxlength="10"
+              placeholder="—"
+              aria-describedby="gate-hint gate-error"
+              spellcheck="false"
+            >
+          </div>
 
-        <p class="gate-error" id="gate-error" role="alert" aria-live="polite"></p>
+          <p class="gate-error" id="gate-error" role="alert" aria-live="polite"></p>
 
-        <div class="gate-actions">
-          <button class="btn-gold btn-gold--sm" id="gate-submit" type="submit">
-            <span>Tiếp tục</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6.5 18.5 12 13 17.5"/></svg>
-          </button>
-          <button class="gate-peek" id="gate-peek" type="button" title="Xem lại trang sách">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/></svg>
-            <span id="gate-peek-label">Xem lại trang</span>
-          </button>
+          <div class="gate-actions">
+            <button class="gate-submit" id="gate-submit" type="submit">
+              <span>Xác nhận</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6.5 18.5 12 13 17.5"/></svg>
+            </button>
+            <button class="gate-peek" id="gate-peek" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>
+              <span id="gate-peek-label">Đọc lại trang sách</span>
+            </button>
+          </div>
         </div>
       </form>
     </div>
 
-    <!-- Cảnh đặc biệt của từng chương (Phim hoài niệm, Photocard Jake, Ghép tranh 3D, Kết thúc) -->
+    <!-- Không gian cảnh chương đặc biệt -->
     <div class="scene-root" id="scene-root" aria-hidden="true"></div>
 
-    <!-- Lớp hiệu ứng khói, tia lửa vàng, bụi phim -->
+    <!-- Lớp sương khói chuyển cảnh & hạt phim tĩnh nhẹ -->
     <canvas class="fx" id="fx" aria-hidden="true"></canvas>
     <div class="grain" aria-hidden="true"></div>
     <div class="vignette" aria-hidden="true"></div>
-    <div class="letterbox letterbox--top" aria-hidden="true"></div>
-    <div class="letterbox letterbox--bottom" aria-hidden="true"></div>
 
-    <!-- Màn mở đầu -->
-    <div class="opening" id="opening">
-      <p class="opening__eyebrow">A personal gift · dphat</p>
-      <h1 class="opening__title">Giải</h1>
-      <p class="opening__sub">Hành trình tìm kiếm và giải đáp những bí ẩn trong món quà tôi dành tặng cho bạn</p>
-      <div class="opening__actions">
-        <button class="btn-gold" id="btn-open" type="button">
-          <span>Mở sách</span>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6.5 18.5 12 13 17.5"/></svg>
-        </button>
+    <!-- Màn mở đầu (Bố cục biên tập bất đối xứng trên Desktop) -->
+    <section class="opening" id="opening" aria-labelledby="opening-title">
+      <div class="opening__colophon">
+        <p class="opening__eyebrow">Ấn bản cá nhân · pupu’s gift · dphat</p>
+        <h1 class="opening__title" id="opening-title">Giải</h1>
+        <span class="opening__rule" aria-hidden="true"></span>
+        <p class="opening__sub">Hành trình tìm kiếm và giải đáp những bí ẩn nằm sau từng trang sách tôi dành riêng cho bạn.</p>
+        <div class="opening__actions">
+          <button class="btn-gold" id="btn-open" type="button">
+            <span>Mở sách</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6.5 18.5 12 13 17.5"/></svg>
+          </button>
+        </div>
       </div>
-    </div>
+    </section>
 
-    <!-- Thẻ tiêu đề chương phim ảnh -->
+    <!-- Màn chuyển chương phong cách điện ảnh tối giản -->
     <div class="titlecard" id="titlecard" aria-live="polite">
       <p class="titlecard__roman" id="tc-roman"></p>
-      <div class="titlecard__rule" aria-hidden="true"><i></i><span>✦</span><i></i></div>
+      <span class="titlecard__rule" aria-hidden="true"></span>
       <h2 class="titlecard__title" id="tc-title"></h2>
       <p class="titlecard__date" id="tc-date"></p>
     </div>
 
-    <!-- Thanh tiến độ tối giản ở chân màn hình -->
-    <div class="hud" id="hud">
+    <!-- Thanh mục lục chân trang (Archival Folio Bar) -->
+    <footer class="hud" id="hud">
       <div class="hud__meta">
-        <p class="hud__chapter" id="hud-chapter"></p>
-        <div class="hud__dots" id="hud-dots" aria-hidden="true">
-          <span data-ch="1"></span>
-          <span data-ch="2"></span>
-          <span data-ch="3"></span>
-          <span data-ch="4"></span>
-          <span data-ch="5"></span>
+        <div class="hud__romans" id="hud-dots" aria-label="Tiến trình năm chương">
+          <span data-ch="1">I</span>
+          <span data-ch="2">II</span>
+          <span data-ch="3">III</span>
+          <span data-ch="4">IV</span>
+          <span data-ch="5">V</span>
+        </div>
+        <div class="hud__caption-row">
+          <p class="hud__chapter" id="hud-chapter"></p>
+          <button class="hud__folio-toggle" id="hud-folio-btn" type="button" hidden aria-label="Chuyển giữa trang chẵn và trang lẻ"></button>
         </div>
       </div>
       <div class="hud__controls">
@@ -161,12 +165,12 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6.5 18.5 12 13 17.5"/></svg>
         </button>
       </div>
-    </div>
+    </footer>
 
-    <!-- Cụm nút biểu tượng tinh tế ở góc trên bên phải -->
+    <!-- Cụm điều khiển góc phải trên (vùng chạm chuẩn >= 44px) -->
     <div class="corner-bar">
-      <button class="corner-btn corner-btn--text" id="btn-skip" type="button" hidden>Bỏ qua ›</button>
-      <button class="corner-btn corner-btn--icon" id="btn-replay" type="button" hidden aria-label="Phát lại" title="Phát lại">
+      <button class="corner-btn corner-btn--text" id="btn-skip" type="button" hidden>Bỏ qua</button>
+      <button class="corner-btn corner-btn--icon" id="btn-replay" type="button" hidden aria-label="Xem lại" title="Xem lại">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4.5v4h4"/></svg>
       </button>
       <button class="corner-btn corner-btn--icon corner-btn--sound" id="btn-sound" type="button" aria-pressed="true" aria-label="Bật hoặc tắt âm thanh" title="Âm thanh">

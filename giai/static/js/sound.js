@@ -197,8 +197,55 @@ window.GiaiSound = (() => {
 
     dialLock(index) {
       const notes = [523.25, 659.25, 783.99];
-      tone(notes[index % 3], 0.9, 0.075, "triangle");
-      tone(notes[index % 3] * 1.5, 0.7, 0.035, "sine", 0.04);
+      const f = notes[index % 3];
+      noiseBurst(0.035, 2200, 3800, 4.0, 0.05, 0);
+      tone(f, 0.95, 0.072, "triangle", 0.012);
+      tone(f * 1.5, 0.72, 0.034, "sine", 0.035);
+      tone(f * 2, 0.65, 0.02, "sine", 0.05);
+    },
+
+    // Tiếng giấy nâng nhẹ & dòng hợp âm celesta trầm ấm khi trang sách tan thành bụi vàng
+    finaleWindup() {
+      const shimmer = [293.66, 329.63, 440.0, 493.88, 587.33, 659.25, 739.99, 880.0];
+      // Làn hơi giấy cotton khẽ bốc lên (mềm mại, không gắt)
+      noiseBurst(0.85, 420, 1380, 1.05, 0.045, 0.04);
+      noiseBurst(1.45, 280, 960, 0.85, 0.036, 0.55);
+      // Chuỗi nốt hộp nhạc rơi chậm như từng mảnh ký ức bay lên
+      shimmer.forEach((f, i) => {
+        const d = 0.08 + i * 0.165;
+        tone(f, 1.35, 0.022, "triangle", d);
+        tone(f * 2, 0.95, 0.009, "sine", d + 0.04);
+      });
+      // Nền trầm ấm kết nối sang khoảnh khắc rương hiện hình
+      tone(146.83, 2.3, 0.038, "sine", 0.45);
+      tone(220.0, 2.1, 0.026, "sine", 0.72);
+    },
+
+    // Hợp âm trầm ấm & chuông cao khi đường viền vàng hội tụ thành chiếc rương hoa hạnh nhân
+    chestReveal() {
+      tone(146.83, 2.6, 0.054, "sine", 0);
+      tone(220.0, 2.4, 0.044, "sine", 0.05);
+      noiseBurst(0.95, 320, 740, 1.15, 0.022, 0.08);
+      [587.33, 739.99, 880.0, 1174.66].forEach((f, i) => {
+        tone(f, 1.85, 0.025, "triangle", 0.16 + i * 0.09);
+      });
+    },
+
+    // Hai tiếng lẫy bấm + bật gọng khóa kép và làn sáng mở nắp rương ấm áp
+    padlockOpen() {
+      // Lẫy thanh trượt xanh bên trái nhấn vào
+      noiseBurst(0.038, 1200, 2400, 3.4, 0.068, 0);
+      tone(987.77, 0.09, 0.032, "triangle", 0.005);
+      // Gọng hồng bật nảy lên
+      noiseBurst(0.058, 2000, 3800, 3.6, 0.09, 0.11);
+      tone(1479.98, 0.16, 0.048, "triangle", 0.115);
+      noiseBurst(0.12, 850, 2100, 1.8, 0.044, 0.18);
+      // Làn hơi ấm nhẹ khi nắp rương từ từ mở ra
+      noiseBurst(0.65, 240, 760, 1.2, 0.022, 0.28);
+      // Hợp âm mở rương major-9th ấm áp
+      [293.66, 369.99, 440.0, 587.33, 659.25, 880.0].forEach((f, i) => {
+        tone(f, 2.2, 0.042, i < 2 ? "sine" : "triangle", 0.22 + i * 0.06);
+      });
     },
 
     finaleChord() {

@@ -1,0 +1,245 @@
+/* ==========================================================================
+   GIẢI — DESIGN SYSTEM TOKENS & ARCHITECTURAL PRIMITIVES (tokens.css)
+   Concept: Obsidian Reading Room · Uncoated Cotton Rag Paper · Oxidized Brass
+   Zero neon gradients · Zero glassmorphism clutter · Hand-crafted editorial UI
+   ========================================================================== */
+
+:root {
+  /* 1. Atmospheric Dark Surfaces (Warm Umber Charcoal — Zero Purple/Blue) */
+  --bg-canvas: #090807;
+  --bg-stage: #100e0b;
+  --bg-surface: #16130f;
+  --bg-elevated: #1b1712;
+  --bg-scrim: rgba(9, 8, 7, 0.84);
+
+  /* 2. Physical Book & Archival Paper Surfaces */
+  --cloth-dark: #171411;
+  --cloth-mid: #221d18;
+  --paper-0: #f6f0e4;
+  --paper-1: #ede4d3;
+  --paper-2: #e1d4be;
+  --paper-matte: #f2ebdd;
+
+  /* 3. Ink on Paper (WCAG AAA/AA Verified) */
+  --ink-900: #1d1712;             /* 14.4:1 on paper-0 */
+  --ink-700: #4a3d30;             /* 8.3:1 on paper-0 */
+  --ink-500: #6e5d4b;             /* 5.1:1 on paper-0 */
+  --ink-accent: #865621;          /* Warm sienna proof ink */
+  --ink-rule: rgba(62, 46, 30, 0.22);
+  --ink-rule-strong: rgba(62, 46, 30, 0.48);
+
+  /* 4. Typography & Brass Foil on Dark Surfaces (WCAG AAA/AA Verified) */
+  --text-primary: #f0e9dc;        /* 16.1:1 on bg-canvas */
+  --text-secondary: #b9af9f;      /* 8.8:1 on bg-canvas */
+  --text-muted: #8a8070;          /* 4.8:1 on bg-canvas */
+  --brass-300: #e5cfa6;
+  --brass-400: #cbb082;
+  --brass-500: #a88958;
+  --brass-line: rgba(203, 176, 130, 0.22);
+  --brass-line-strong: rgba(229, 207, 166, 0.54);
+  --brass-wash: rgba(203, 176, 130, 0.08);
+  --brass-wash-hover: rgba(203, 176, 130, 0.15);
+  --state-error: #e28e80;         /* 6.5:1 on bg-surface */
+
+  /* 5. Editorial Typography Stack */
+  --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-serif: "Lora", Georgia, "Times New Roman", serif;
+  --font-sans: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+
+  /* 6. Spacing & Geometry Scale (4px / 8px rhythm, crisp architectural corners) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --radius-sharp: 2px;
+  --radius-book: 3px;
+
+  /* 7. Motion & Z-Index Scale */
+  --ease-out: cubic-bezier(0.19, 1, 0.22, 1);
+  --ease-in-out: cubic-bezier(0.45, 0, 0.15, 1);
+  --dur-press: 120ms;
+  --dur-fast: 200ms;
+  --dur-base: 420ms;
+  --dur-slow: 720ms;
+
+  --z-ambient: 1;
+  --z-book: 10;
+  --z-opening: 20;
+  --z-gate: 25;
+  --z-hud: 28;
+  --z-scene: 30;
+  --z-titlecard: 34;
+  --z-fx: 36;
+  --z-vignette: 38;
+  --z-corner: 45;
+
+  /* 8. A5 Physical Book Proportions (419.52 x 595.20 -> 1 : 1.418) */
+  --pw: min(40vw, calc(78vh / 1.418), 400px);
+  --ph: calc(var(--pw) * 1.418);
+  --thick: clamp(22px, calc(var(--pw) * 0.086), 34px);
+}
+
+@supports (height: 1svh) {
+  :root {
+    --pw: min(40vw, calc(78svh / 1.418), 400px);
+  }
+}
+
+@media (max-width: 760px) {
+  :root {
+    --pw: min(86vw, calc(72svh / 1.418), 360px);
+    --thick: clamp(20px, calc(var(--pw) * 0.082), 28px);
+  }
+}
+
+/* ==========================================================================
+   Shared Editorial Primitives
+   ========================================================================== */
+
+:focus-visible {
+  outline: 2px solid var(--brass-300);
+  outline-offset: 3px;
+}
+
+/* Rubric / Archival Kicker (replaces decorative stars & pills) */
+.ui-rubric {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--brass-400);
+}
+
+/* Primary Architectural Action — Bookplate Button */
+.btn-gold {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 11px 26px;
+  border: 1px solid var(--brass-line-strong);
+  border-radius: var(--radius-sharp);
+  background: var(--brass-wash);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-press) ease;
+}
+
+.btn-gold[hidden] { display: none; }
+
+.btn-gold--sm {
+  min-height: 44px;
+  padding: 10px 22px;
+  font-size: 11.5px;
+}
+
+.btn-gold svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: var(--brass-300);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.btn-gold:hover {
+  background: var(--brass-wash-hover);
+  border-color: var(--brass-300);
+  color: #ffffff;
+}
+
+.btn-gold:hover svg {
+  transform: translateX(4px);
+}
+
+.btn-gold:active {
+  transform: scale(0.98);
+}
+
+.btn-gold:disabled {
+  opacity: 0.45;
+  cursor: wait;
+}
+
+/* Secondary Quiet Action — Hairline Editorial Control */
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 18px;
+  border: 1px solid var(--brass-line);
+  border-radius: var(--radius-sharp);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-press) ease;
+}
+
+.pill-btn[hidden] { display: none; }
+
+.pill-btn:hover {
+  background: rgba(203, 176, 130, 0.07);
+  border-color: var(--brass-line-strong);
+  color: var(--text-primary);
+}
+
+.pill-btn:active {
+  transform: scale(0.98);
+}
+
+.pill-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pill-btn[aria-pressed="true"] {
+  border-color: var(--brass-300);
+  background: var(--brass-wash);
+  color: var(--brass-300);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

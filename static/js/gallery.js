@@ -1,13 +1,12 @@
-/* Gallery polaroid + chế độ xem chi tiết Photocard 3D (logic xoay tham khảo PhotocardShowcase).
-   Trong lightbox: kéo để xoay · chạm để lật · chạm 2 lần để đặt lại · chạm ra ngoài/Esc để đóng
-   Ảnh được tải qua /img/...?w=... (WebP, tự resize) và có fallback về ảnh gốc. */
+/* Gallery lưu ảnh giấy bảo tàng + chế độ xem chi tiết Photocard 3D trong phòng tối Obsidian.
+   Trong lightbox: kéo để xoay · chạm để lật · chạm đúp để đặt lại · chạm ra ngoài / Esc để đóng. */
 const Gallery = (() => {
   const lb = $('#lb');
   const BACK = 'static/images/back.png';
   const IMG_PREFIX = 'static/images/';
   const C = {
     drag: .4, damping: 2.6, maxSpin: 900, hoverTilt: 13,
-    tiltRate: 7, goalRate: 6.5, floatAmp: .012, tapMs: 260, tapSlop: 8
+    tiltRate: 7, goalRate: 6.5, floatAmp: .011, tapMs: 260, tapSlop: 8
   };
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const wrapDev = a => ((((a + 90) % 180) + 180) % 180) - 90;
@@ -18,8 +17,8 @@ const Gallery = (() => {
   const HINT_CYCLE = 5.4;
   const HINT_KEYS = [
     [0, 0, 0],
-    [1.0, 34, 3.2],
-    [2.2, -24, -2.2],
+    [1.0, 32, 3.0],
+    [2.2, -22, -2.0],
     [3.05, 0, 0],
     [HINT_CYCLE, 0, 0]
   ];
@@ -58,7 +57,6 @@ const Gallery = (() => {
     st.hintOn = false;
   }
 
-  /* ----- URL ảnh tối ưu + fallback ảnh gốc ----- */
   const optimized = (src, width) =>
     src && src.startsWith(IMG_PREFIX) ? 'img/' + src.slice(IMG_PREFIX.length) + '?w=' + width : src;
   const srcSetFor = src =>
@@ -70,7 +68,6 @@ const Gallery = (() => {
     im.dataset.fallback = '';
     im.onerror = () => {
       if (!im.dataset.fallback) {
-        // Server tối ưu ảnh không có (ví dụ mở bằng Live Server) → dùng ảnh gốc.
         im.dataset.fallback = '1';
         im.removeAttribute('srcset');
         im.removeAttribute('sizes');
@@ -91,7 +88,6 @@ const Gallery = (() => {
     }
   }
 
-  /* ----- Gallery polaroid như thiết kế ban đầu ----- */
   function build() {
     const g = $('#gallery');
     g.innerHTML = '';
@@ -102,7 +98,12 @@ const Gallery = (() => {
       f.tabIndex = 0;
       f.setAttribute('role', 'button');
       f.setAttribute('aria-label', 'Xem ảnh: ' + p.caption);
-      f.style.setProperty('--r', ((i * 37 % 9) - 4) * 0.6 + 'deg');
+      f.style.setProperty('--r', ((i * 37 % 9) - 4) * 0.45 + 'deg');
+
+      const meta = document.createElement('span');
+      meta.className = 'pol-num';
+      meta.setAttribute('aria-hidden', 'true');
+      meta.textContent = 'No. ' + String(i + 1).padStart(2, '0');
 
       const im = new Image();
       im.alt = p.caption;
@@ -115,15 +116,15 @@ const Gallery = (() => {
       im.addEventListener('imgfail', () => {
         const d = document.createElement('div');
         d.className = 'ph';
-        d.textContent = '♥';
+        d.textContent = 'No. ' + String(i + 1).padStart(2, '0');
         d.style.setProperty('--a', ['3/4', '1', '4/5', '5/6'][i % 4]);
         im.replaceWith(d);
       });
-      setPhoto(im, p.src, 960, '(min-width:760px) 560px, min(100vw, 520px)');
+      setPhoto(im, p.src, 960, '(min-width:760px) 540px, min(100vw, 500px)');
 
       const c = document.createElement('figcaption');
       c.textContent = p.caption;
-      f.append(im, c);
+      f.append(meta, im, c);
       const openIt = () => open(p, i);
       f.onclick = openIt;
       f.onkeydown = e => {
@@ -133,7 +134,6 @@ const Gallery = (() => {
     });
   }
 
-  /* ----- Chế độ xem chi tiết: photocard 3D phóng to ----- */
   function buildWrap() {
     wrap = document.createElement('div');
     wrap.className = 'pc-wrap';
@@ -145,11 +145,12 @@ const Gallery = (() => {
       '<div class="pc-note-card">' +
       '<span class="pc-note-head"></span>' +
       '<div class="pc-note-body"><p class="pc-note-text"></p></div>' +
-      '<span class="pc-note-foot"><i></i><b>♥</b><i></i></span>' +
+      '<span class="pc-note-foot"><i></i><b></b><i></i></span>' +
       '</div>' +
       '<span class="pc-fx pc-glare"></span><span class="pc-fx pc-shine"></span></div>' +
       '</div></div>' +
-      '<p id="lbCap" class="script" aria-live="polite"></p>';
+      '<p id="lbCap" class="script" aria-live="polite"></p>' +
+      '<p class="pc-tip">Kéo để xoay 3D · Chạm để lật xem lưu bút mặt sau</p>';
     lb.prepend(wrap);
     scene = wrap.querySelector('.pc-scene');
     card = scene.querySelector('.pc-card');
@@ -165,7 +166,6 @@ const Gallery = (() => {
     bind();
   }
 
-  /* ----- Co card vừa đúng vùng nhìn thấy, chừa chỗ cho caption + thanh điều hướng ----- */
   function fit() {
     if (!scene) return;
     const vv = window.visualViewport;
@@ -176,11 +176,10 @@ const Gallery = (() => {
     const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
     const availW = Math.max(100, vw - padX);
     const availH = Math.max(100, vh - padY);
-    const ui = vh < 520 ? 100 : 135;
-    // Ở màn hình thấp (điện thoại nằm ngang), chừa thêm bên phải để nút đóng không đè ảnh.
+    const ui = vh < 520 ? 105 : 148;
     const sideReserve = vh < 520 ? 84 : 0;
     const ratio = st.ratio || .778;
-    const w = Math.max(100, Math.min(availW - sideReserve, 640, (availH - ui) * ratio));
+    const w = Math.max(100, Math.min(availW - sideReserve, 620, (availH - ui) * ratio));
     scene.style.setProperty('--pcw', w.toFixed(1) + 'px');
     scene.style.setProperty('--pc-ratio', ratio.toFixed(4));
     st.w = w;
@@ -209,17 +208,16 @@ const Gallery = (() => {
     const noteEl = wrap.querySelector('.pc-note-text');
     const backFace = wrap.querySelector('.pc-back');
     const numStr = String((idx >= 0 ? idx : 0) + 1).padStart(2, '0');
-    if (headEl) headEl.textContent = '✦  Memory ' + numStr + '  ✦';
+    if (headEl) headEl.textContent = 'Kỷ niệm No. ' + numStr;
     if (noteEl) noteEl.textContent = p.note || '';
     if (backFace) backFace.classList.toggle('has-note', Boolean(p.note));
 
-    // Dùng tỷ lệ đã biết từ ảnh thumbnail để card đúng kích thước ngay, không chờ tải.
     st.ratio = p.ratio || .778;
     fit();
 
     front.dataset.token = String(++loadToken);
-    setPhoto(front, p.src, 1200, 'min(86vw, 640px)');
-    setPhoto(back, p.back || BACK, 800, 'min(86vw, 640px)');
+    setPhoto(front, p.src, 1200, 'min(86vw, 620px)');
+    setPhoto(back, p.back || BACK, 800, 'min(86vw, 620px)');
     if (front.complete && front.naturalWidth) applyRatio(front.naturalWidth / front.naturalHeight);
 
     Object.assign(st, {
@@ -337,9 +335,9 @@ const Gallery = (() => {
     const amp = reduceMotion ? 0 : st.idle;
     const w = st.w || (scene && scene.clientWidth);
     if (!w) return;
-    const fy = Math.sin(t * 1.1 + st.ph) * C.floatAmp * w * amp;
-    const frx = Math.sin(t * .8 + st.ph) * 1.6 * amp;
-    const fry = Math.cos(t * .65 + st.ph) * 2.2 * amp;
+    const fy = Math.sin(t * 1.08 + st.ph) * C.floatAmp * w * amp;
+    const frx = Math.sin(t * .78 + st.ph) * 1.4 * amp;
+    const fry = Math.cos(t * .63 + st.ph) * 1.9 * amp;
     const rx = st.pitch + st.hp + st.tx + frx;
     const ry = st.yaw + st.hy + st.ty + fry;
     card.style.transform = `translate3d(0,${fy.toFixed(2)}px,0) rotateX(${rx.toFixed(3)}deg) rotateY(${ry.toFixed(3)}deg)`;
@@ -352,7 +350,7 @@ const Gallery = (() => {
     s.setProperty('--mx', (50 + nx * 50).toFixed(1) + '%');
     s.setProperty('--my', (50 + ny * 50).toFixed(1) + '%');
     s.setProperty('--sx', (50 - nx * 30).toFixed(1) + '%');
-    s.setProperty('--glare', (facing * (.3 + .7 * mag)).toFixed(3));
+    s.setProperty('--glare', (facing * (.28 + .68 * mag)).toFixed(3));
   }
 
   function loop(now) {

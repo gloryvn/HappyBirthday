@@ -13,6 +13,7 @@ Nhánh độc lập, mọi thứ nằm trong thư mục này:
 Mật mã từng chương được kiểm tra ở server (không lộ trong mã nguồn trang).
 """
 import hmac
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from flask import Blueprint, jsonify, render_template_string, request, url_for
@@ -21,15 +22,32 @@ BRANCH_DIR = Path(__file__).resolve().parent
 TEMPLATE_FILE = BRANCH_DIR / "templates" / "index.html"
 ROOT_IMAGES = BRANCH_DIR.parent / "static" / "images"
 
-# ★ Mật mã của từng chương (chương 5 là chương kết, không cần mật mã)
+# ★ Mốc ngày đếm sau lưng Jake trên trang /jake (06/02/2024)
+JAKE_START_DATE = date(2024, 2, 6)
+DEFAULT_TZ_OFFSET_MIN = -420  # UTC+7 (Việt Nam), theo quy ước Date.getTimezoneOffset()
+
+# ★ Mật mã cố định của các chương (chương 3 tính động theo số ngày thực tế sau lưng Jake; chương 5 là chương kết)
 CODES = {
     1: "1512",
     2: "15129",
-    3: "1543",
     4: "1601",
 }
+LAST_LOCKED_CHAPTER = 4
 # ★ Con số cuối cùng để mở khóa chiếc rương (chỉ gửi về khi đã giải xong chương 4)
 FINALE_CODE = "333"
+
+
+def _jake_day_codes(tz_offset_min=None) -> tuple[str, ...]:
+    """Tính tập đáp án hợp lệ (±1 ngày) theo số ngày thực tế sau lưng Jake trên /jake."""
+    try:
+        offset = int(tz_offset_min) if tz_offset_min is not None else DEFAULT_TZ_OFFSET_MIN
+    except (TypeError, ValueError):
+        offset = DEFAULT_TZ_OFFSET_MIN
+    # Giới hạn trong biên múi giờ thực tế (UTC-12 đến UTC+14)
+    offset = max(-840, min(720, offset))
+    local_today = (datetime.now(timezone.utc) - timedelta(minutes=offset)).date()
+    days = max(0, (local_today - JAKE_START_DATE).days)
+    return tuple(str(d) for d in sorted({max(0, days - 1), days, days + 1}))
 
 giai_bp = Blueprint(
     "giai",
@@ -90,10 +108,14 @@ def verify():
     except (TypeError, ValueError):
         chapter = 0
     code = "".join(ch for ch in str(data.get("code", "")) if ch.isdigit())
-    expected = CODES.get(chapter)
-    ok = bool(expected) and hmac.compare_digest(code, expected)
+    if chapter == 3:
+        expected_codes = _jake_day_codes(data.get("tzOffset"))
+        ok = any(hmac.compare_digest(code, cand) for cand in expected_codes)
+    else:
+        expected = CODES.get(chapter)
+        ok = bool(expected) and hmac.compare_digest(code, expected)
     payload = {"ok": ok}
-    if ok and chapter == max(CODES):
+    if ok and chapter == LAST_LOCKED_CHAPTER:
         payload["finale"] = FINALE_CODE
     response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"

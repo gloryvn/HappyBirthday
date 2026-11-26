@@ -25,13 +25,13 @@ window.GIAI_CONFIG = (function () {
       </blockquote>` },
     6: { kind: "paper", cls: "pg--toc", html: `
       <h2 class="pg-title pg-title--toc">Mục lục</h2>
-      <p class="toc-row"><span>✾ Lời giới thiệu</span><i></i><b>6</b></p>
+      <p class="toc-row"><span>✾ Lời giới thiệu</span><i></i><b>7</b></p>
       <p class="toc-sep">- HÀNH TRÌNH TÌM KIẾM –</p>
-      <p class="toc-row"><span>✾ Ngày sinh nhật</span><i></i><b>8</b></p>
-      <p class="toc-row"><span>✾ Dấu vết thời gian</span><i></i><b>10</b></p>
-      <p class="toc-row"><span>✾ Jake</span><i></i><b>16</b></p>
-      <p class="toc-row"><span>✾ Có mã là được</span><i></i><b>18</b></p>
-      <p class="toc-row"><span>✾ Tìm kiếm đích đến</span><i></i><b>20</b></p>` },
+      <p class="toc-row"><span>✾ Ngày sinh nhật</span><i></i><b>9</b></p>
+      <p class="toc-row"><span>✾ Dấu vết thời gian</span><i></i><b>11</b></p>
+      <p class="toc-row"><span>✾ Jake</span><i></i><b>17</b></p>
+      <p class="toc-row"><span>✾ Có mã là được</span><i></i><b>19</b></p>
+      <p class="toc-row"><span>✾ Tìm kiếm đích đến</span><i></i><b>21</b></p>` },
     7: { kind: "paper", cls: "pg--intro", html: `
       <div class="intro-top"><span class="big-quote">“</span><span class="nfc-box">NFC</span></div>
       <h2 class="pg-title pg-title--caps">LỜI GIỚI THIỆU</h2>

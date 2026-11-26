@@ -75,6 +75,7 @@
 
     hud: $("#hud"),
     hudChapter: $("#hud-chapter"),
+    hudFolioBtn: $("#hud-folio-btn"),
     hudDots: Array.from(document.querySelectorAll("#hud-dots span")),
     hudBtn: $("#hud-btn"),
     hudLabel: $("#hud-label"),
@@ -94,7 +95,13 @@
     el.btnReplay.setAttribute("aria-label", title);
   }
 
-  if (el.btnSkip) el.btnSkip.hidden = true;
+  let finaleSkipHandler = null;
+  function setCornerSkip(fn) {
+    finaleSkipHandler = typeof fn === "function" ? fn : null;
+    if (el.btnSkip) el.btnSkip.hidden = !finaleSkipHandler;
+  }
+
+  setCornerSkip(null);
   setCornerReplay(null);
 
   // Giải mã sẵn ảnh bìa trước & sau
@@ -269,44 +276,56 @@
   function openingShot() {
     const pw = pageWidth();
     const ph = pageHeight();
-    const reserveBottom = isMobile() ? 198 : 210;
-    const availH = Math.max(220, innerHeight - reserveBottom - 44);
-    const fitScale = clamp(availH / Math.max(200, ph), 0.56, isMobile() ? 0.76 : 0.8);
-    const centerShiftY = -Math.round(reserveBottom * 0.43);
+    if (innerWidth >= 900) {
+      const fitScale = clamp((innerHeight * 0.72) / Math.max(220, ph), 0.7, 0.9);
+      const rightShift = Math.min(innerWidth * 0.17, 230);
+      return {
+        x: -0.5 * pw * fitScale + rightShift,
+        y: 0,
+        scale: fitScale,
+        rx: 5.0,
+        ry: -4.0,
+        rz: -1.2,
+      };
+    }
+    const reserveBottom = 224;
+    const availH = Math.max(220, innerHeight - reserveBottom - 36);
+    const fitScale = clamp(availH / Math.max(200, ph), 0.56, 0.78);
+    const centerShiftY = -Math.round(reserveBottom * 0.44);
     return {
       x: -0.5 * pw * fitScale,
       y: centerShiftY,
       scale: fitScale,
-      rx: 5.5,
+      rx: 5.2,
       ry: 0,
-      rz: -1.4,
+      rz: -1.2,
     };
   }
 
   function readingShot(side = activeSide, { close = false } = {}) {
     const pw = pageWidth();
     if (isMobile()) {
-      const s = close ? 1.04 : 1.01;
+      const s = close ? 1.03 : 1.0;
       const isLeft = side === "left";
       return {
         x: (isLeft ? 0.5 : -0.5) * pw * s,
-        y: -26,
+        y: -18,
         scale: s,
-        rx: 2.8,
-        ry: isLeft ? 2.2 : -2.2,
+        rx: 2.4,
+        ry: isLeft ? 2.0 : -2.0,
         rz: 0,
       };
     }
     // Desktop: tư thế đọc sách trọn đôi trang rất tự nhiên, nghiêng rất nhẹ hướng về trang đang giải mã
     const def = currentSpreadDef();
-    const lean = close ? -0.1 * pw : (isReadablePage(def.L) ? 0 : -0.06 * pw);
-    const s = close ? 1.06 : 1.0;
+    const lean = close ? -0.1 * pw : (isReadablePage(def.L) ? 0 : -0.05 * pw);
+    const s = close ? 1.04 : 0.99;
     return {
       x: lean,
-      y: -14,
+      y: -8,
       scale: s,
-      rx: close ? 5.2 : 6.4,
-      ry: close ? -3.2 : 0,
+      rx: close ? 4.6 : 5.6,
+      ry: close ? -2.8 : 0,
       rz: 0,
     };
   }
@@ -387,6 +406,18 @@
     el.hud.classList.add("is-visible");
     el.hudChapter.textContent = def.label;
 
+    if (el.hudFolioBtn) {
+      const twoReadable = isMobile() && isReadablePage(def.L) && isReadablePage(def.R) && canDrag;
+      if (twoReadable) {
+        el.hudFolioBtn.hidden = false;
+        el.hudFolioBtn.textContent = activeSide === "left"
+          ? `Tr. ${def.L} / ${def.R} →`
+          : `← Tr. ${def.L} / ${def.R}`;
+      } else {
+        el.hudFolioBtn.hidden = true;
+      }
+    }
+
     // Thanh tiến độ 5 chương tối giản
     el.hudDots.forEach((dot, i) => {
       const chId = i + 1;
@@ -413,7 +444,7 @@
       el.hudLabel.textContent = "Nhập mật mã";
       el.hudBtn.hidden = false;
     } else if (def.isFinaleSpread && canDrag && (!isMobile() || activeSide === "right")) {
-      el.hudLabel.textContent = "Khép sách";
+      el.hudLabel.textContent = "Khép lại hành trình";
       el.hudBtn.hidden = false;
     } else {
       el.hudBtn.hidden = true;
@@ -694,12 +725,10 @@
       const commit = d.progress > 0.24 || d.vx < -320;
       if (commit) {
         isBusy = true;
-        SFX.pageTurn();
-        const degVel = clamp((d.vx / Math.max(180, pageWidth())) * 180, -700, -180);
-        await settleLeafSpring(leafSt.deg, -180, degVel, () => {
-          setSpreadPages(22, "endBack");
+        await settleLeafSpring(leafSt.deg, 0, 180, () => {
+          setSpreadPages(20, 21);
         });
-        await finishClosingBackCover();
+        await launchGrandFinale({ alreadyTurnedLastLeaf: true });
       } else {
         isBusy = true;
         await settleLeafSpring(leafSt.deg, 0, 140, () => {
@@ -864,8 +893,13 @@
     await autoTurnToPrevSpread();
   }
 
-  // Hỗ trợ thêm phím mũi tên trái/phải trên máy tính
+  // Hỗ trợ thêm phím mũi tên trái/phải & phím Escape để tạm đóng phiếu giải mã đọc lại trang
   addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && gateState.active && !gateState.peeking) {
+      e.preventDefault();
+      togglePeek(true);
+      return;
+    }
     if (bookMode !== "open" || isBusy) return;
     if (gateState.active && !gateState.peeking) return;
     if (e.key === "ArrowRight") stepForwardAction();
@@ -1021,11 +1055,11 @@
     if (el.book.classList.contains("is-closed")) {
       if (closedSt.mode === "spin") {
         if (!closedSt.dragging) {
-          closedSt.ry += (reduceMotion ? 0 : 20) * dt + closedSt.vRy * dt;
+          closedSt.ry += (reduceMotion ? 0 : 13.5) * dt + closedSt.vRy * dt;
           closedSt.vRy *= Math.exp(-3.0 * dt);
-          const rk = 1 - Math.exp(-2.8 * dt);
-          closedSt.rx += ((reduceMotion ? 0 : Math.sin(t * 0.65) * 6 + 3.5) - closedSt.rx) * rk;
-          closedSt.rz += ((reduceMotion ? 0 : Math.cos(t * 0.42) * 3.0 - 3.2) - closedSt.rz) * rk;
+          const rk = 1 - Math.exp(-2.6 * dt);
+          closedSt.rx += ((reduceMotion ? 0 : Math.sin(t * 0.52) * 4.5 + 3.2) - closedSt.rx) * rk;
+          closedSt.rz += ((reduceMotion ? 0 : Math.cos(t * 0.38) * 2.2 - 2.4) - closedSt.rz) * rk;
         }
       } else if (closedSt.mode === "settle") {
         const sk = 1 - Math.exp(-6.0 * dt);
@@ -1081,7 +1115,7 @@
     el.gateForm.classList.remove("is-solved", "is-shake");
     el.gateSubmit.disabled = false;
     el.gateLayer.classList.remove("is-peeking");
-    el.gatePeekLabel.textContent = "Xem lại trang";
+    el.gatePeekLabel.textContent = "Đọc lại trang sách";
 
     updateUI();
     setPageFade(true, false);
@@ -1150,7 +1184,11 @@
       const resp = await fetch(ASSETS.verifyUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chapter: gateState.chapterId, code }),
+        body: JSON.stringify({
+          chapter: gateState.chapterId,
+          code,
+          tzOffset: new Date().getTimezoneOffset(),
+        }),
       });
       const data = await resp.json();
       if (data && data.ok) {
@@ -1277,10 +1315,11 @@
   function mountChapterScene(mountFn, opts) {
     if (unmountScene) { unmountScene(); unmountScene = null; }
     setCornerReplay(null);
+    setCornerSkip(null);
     el.theater.classList.add("is-scene-active");
     el.hud.classList.remove("is-visible");
     el.sceneRoot.setAttribute("aria-hidden", "false");
-    unmountScene = mountFn(el.sceneRoot, { ...opts, setReplay: setCornerReplay });
+    unmountScene = mountFn(el.sceneRoot, { ...opts, setReplay: setCornerReplay, setSkip: setCornerSkip });
     requestAnimationFrame(() => el.sceneRoot.classList.add("is-active"));
   }
 
@@ -1464,80 +1503,159 @@
   }
 
   /* ========================================================================
-     Chương 5 -> Đóng quyển sách về mặt bìa sau & mở khóa chiếc rương 333
+     Chương 5 -> Quyển sách tan thành ánh sáng hội tụ, lộ diện chiếc rương & mở khóa 333
      ======================================================================== */
+  function clearViewportDissolveMask() {
+    el.viewport.classList.remove("is-finale-dissolving");
+    el.viewport.style.maskImage = "";
+    el.viewport.style.webkitMaskImage = "";
+    el.viewport.style.filter = "";
+    el.viewport.style.opacity = "";
+    const dispEl = document.getElementById("book-disp-map");
+    if (dispEl) dispEl.setAttribute("scale", "0");
+  }
+
+  function finaleBookLiftShot(progress = 0) {
+    const pw = pageWidth();
+    const baseScale = isMobile()
+      ? clamp((innerWidth * 0.88) / Math.max(240, pw * 2), 0.46, 0.72)
+      : clamp((innerWidth * 0.72) / Math.max(360, pw * 2), 0.74, 0.90);
+    const p = clamp(progress, 0, 1);
+    return {
+      x: 0,
+      y: (isMobile() ? 8 : 6) - p * 22,
+      scale: baseScale * (1 - p * 0.04),
+      rx: 15 + p * 10,
+      ry: -2.5 + p * 4.5,
+      rz: -p * 1.1,
+    };
+  }
+
+  function getBookScreenBounds() {
+    const r = el.book.getBoundingClientRect();
+    if (r.width > 40 && r.height > 40) {
+      const left = clamp(r.left, 8, innerWidth - 40);
+      const right = clamp(r.right, left + 40, innerWidth - 8);
+      const top = clamp(r.top, 8, innerHeight - 40);
+      const bottom = clamp(r.bottom, top + 40, innerHeight - 8);
+      return { left, top, right, bottom, width: right - left, height: bottom - top };
+    }
+    const fw = Math.min(innerWidth * 0.66, 620);
+    const fh = Math.min(innerHeight * 0.56, 440);
+    const left = (innerWidth - fw) * 0.5;
+    const top = (innerHeight - fh) * 0.5;
+    return { left, top, right: left + fw, bottom: top + fh, width: fw, height: fh };
+  }
+
   async function closeBookToFinale() {
-    if (isBusy) return;
+    await launchGrandFinale({ alreadyTurnedLastLeaf: false });
+  }
+
+  async function launchGrandFinale({ alreadyTurnedLastLeaf = false } = {}) {
+    if (isBusy && !alreadyTurnedLastLeaf) return;
     isBusy = true;
     const gen = runGen;
     cancelAutoGate();
     el.hud.classList.remove("is-visible");
 
-    beginLeafDragForward({ L: 22, R: "endBack" });
-    await nextFrame();
-    await nextFrame();
-
-    SFX.pageTurn();
-    await settleLeafSpring(0, -180, -160, () => {
-      setSpreadPages(22, "endBack");
-    });
-    if (gen !== runGen) return;
-    await sleep(220);
-    if (gen !== runGen) return;
-
-    await finishClosingBackCover();
-  }
-
-  async function finishClosingBackCover() {
-    const gen = runGen;
+    // Giữ trọn đôi trang in Chương 5 [20, 21] ấm áp, cân đối để từng dòng chữ thật tan thành bụi vàng
+    setSpreadPages(20, 21);
     bookMode = "transition";
-    el.hud.classList.remove("is-visible");
+    clearViewportDissolveMask();
+    el.viewport.classList.remove("is-dissolved", "is-behind");
+    el.book.classList.remove("is-closed", "is-back-closed");
+    el.book.classList.add("is-awakening");
+    setCamTarget(finaleBookLiftShot(0), { omega: 3.2, zeta: 0.94 });
 
-    const pw = pageWidth();
-    const closeScale = isMobile() ? 0.88 : 0.96;
-    el.book.classList.add("is-closing-cover");
-    el.leafFront.innerHTML = pageMarkup("endBack", "right");
-    el.leafBack.innerHTML = pageMarkup(23, "left");
-    el.pageR.innerHTML = "";
-    el.pageR.classList.add("is-empty");
-    el.leaf.classList.add("is-turning");
-    leafSt.active = true;
-    applyLeafTransform(0);
+    SFX.finaleWindup();
+    FX.pageSparkles(innerWidth * 0.5, innerHeight * 0.5, -1);
 
-    await nextFrame();
-    await nextFrame();
+    await sleep(160);
     if (gen !== runGen) return;
 
-    setCamTarget({
-      x: 0.5 * pw * closeScale,
-      y: isMobile() ? -14 : -8,
-      scale: closeScale,
-      rx: 5.5,
-      ry: 0,
-      rz: 0,
-    }, { omega: 4.5, zeta: 0.98 });
+    const dissolveBookNow = () => {
+      if (gen !== runGen) return;
+      clearViewportDissolveMask();
+      el.viewport.classList.add("is-dissolved");
+      el.book.classList.remove("is-awakening");
+    };
 
-    SFX.bookClose();
-    FX.pageSparkles(innerWidth * 0.5, innerHeight * 0.48, -1);
-    await settleLeafSpring(0, -180, -135, () => {
-      el.book.classList.remove("is-closing-cover");
-      el.book.classList.add("is-closed", "is-back-closed");
-      bookMode = "closed-back";
-      closedSt.mode = "backSway";
-      closedSt.ry = 180;
-      closedSt.rx = 3;
-      closedSt.rz = 0;
-    });
-    if (gen !== runGen) return;
+    // Tan biến hữu cơ mềm từ viền ngoài trang sách co dần vào tâm gáy (kết hợp vi nhiễu thớ giấy)
+    const applyBookDissolveFrame = (p, cx, cy, rx, ry) => {
+      if (gen !== runGen) return;
+      if (p <= 0.001) {
+        clearViewportDissolveMask();
+        el.viewport.classList.remove("is-dissolved", "is-behind");
+        setCamTarget(finaleBookLiftShot(0), { omega: 3.2, zeta: 0.94 });
+        return;
+      }
+      if (p >= 0.999) {
+        dissolveBookNow();
+        return;
+      }
+      el.viewport.classList.remove("is-dissolved", "is-behind");
+      el.viewport.classList.add("is-finale-dissolving");
 
-    await sleep(780);
-    if (gen !== runGen) return;
+      const outerRx = Math.max(8, rx);
+      const outerRy = Math.max(8, ry);
+      const maskVal = `radial-gradient(${outerRx.toFixed(1)}px ${outerRy.toFixed(1)}px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 34%, rgba(0,0,0,0.44) 68%, rgba(0,0,0,0) 100%)`;
+      el.viewport.style.maskImage = maskVal;
+      el.viewport.style.webkitMaskImage = maskVal;
 
-    setCamTarget(finaleShot(false), { omega: 4.2, zeta: 0.98 });
+      // Nhiễu xé mềm biên giấy tăng dần theo tiến trình tan biến (giữ sắc giấy ngà ấm, không cháy trắng)
+      const dispEl = document.getElementById("book-disp-map");
+      if (dispEl) {
+        const dispScale = Math.pow(p, 1.35) * 44;
+        dispEl.setAttribute("scale", dispScale.toFixed(1));
+      }
+      const warmSepia = (0.34 * p).toFixed(3);
+      const gentleBright = (1.0 - 0.10 * p + 0.05 * Math.sin(p * Math.PI)).toFixed(3);
+      const softBlur = p > 0.35 ? ((p - 0.35) / 0.65) * 2.8 : 0;
+      const filterParts = [];
+      if (dispEl && p > 0.03) filterParts.push("url(#book-organic-dissolve)");
+      filterParts.push(`sepia(${warmSepia})`, `brightness(${gentleBright})`);
+      if (softBlur > 0.06) filterParts.push(`blur(${softBlur.toFixed(2)}px)`);
+      el.viewport.style.filter = filterParts.join(" ");
+      el.viewport.style.opacity = p > 0.72 ? clamp(1 - (p - 0.72) / 0.28, 0, 1).toFixed(3) : "1";
+
+      setCamTarget(finaleBookLiftShot(p), { omega: 2.9, zeta: 0.95 });
+    };
+
+    const prepareBookForReplay = () => {
+      if (gen !== runGen) return;
+      bookMode = "transition";
+      setSpreadPages(20, 21);
+      clearViewportDissolveMask();
+      el.book.classList.remove("is-closed", "is-back-closed");
+      el.book.classList.add("is-awakening");
+      el.viewport.classList.remove("is-dissolved", "is-behind");
+      snapCam(finaleBookLiftShot(0));
+      SFX.finaleWindup();
+    };
+
     mountChapterScene(SCENES.mountFinale, {
       code: finaleCode,
+      getBookRect: getBookScreenBounds,
+      onDissolveUpdate: applyBookDissolveFrame,
+      onBookDissolve: dissolveBookNow,
+      onPrepareReplay: prepareBookForReplay,
       onReplay: replayAll,
-      onAdmire: (admiring) => setCamTarget(finaleShot(admiring), { omega: 4.6, zeta: 0.98 }),
+      onAdmire: (admiring) => {
+        clearViewportDissolveMask();
+        el.book.classList.remove("is-awakening");
+        if (admiring) {
+          el.book.classList.add("is-closed", "is-back-closed");
+          bookMode = "closed-back";
+          closedSt.mode = "backSway";
+          closedSt.ry = 180;
+          closedSt.rx = 3;
+          closedSt.rz = 0;
+          el.viewport.classList.remove("is-dissolved", "is-behind");
+          setCamTarget(finaleShot(true), { omega: 4.6, zeta: 0.98 });
+        } else {
+          el.viewport.classList.add("is-dissolved");
+        }
+      },
     });
     isBusy = false;
   }
@@ -1549,6 +1667,7 @@
     ++runGen;
     cancelAutoGate();
     clearActiveSolution();
+    setCornerSkip(null);
     isBusy = false;
     closeCodeGate();
     await clearChapterScene();
@@ -1559,9 +1678,10 @@
     activeSide = "right";
     bookMode = "closed-front";
 
+    clearViewportDissolveMask();
     el.viewport.classList.remove("is-behind", "is-dissolved", "is-draggable", "is-dragging");
     el.book.classList.add("is-closed");
-    el.book.classList.remove("is-back-closed", "is-opening-cover", "is-closing-cover");
+    el.book.classList.remove("is-back-closed", "is-opening-cover", "is-closing-cover", "is-awakening");
     el.hud.classList.remove("is-visible");
 
     closedSt.mode = "spin";
@@ -1581,7 +1701,8 @@
 
   if (el.btnSkip) {
     el.btnSkip.addEventListener("click", () => {
-      if (activeSolution) activeSolution.skipToEnd();
+      if (finaleSkipHandler) finaleSkipHandler();
+      else if (activeSolution) activeSolution.skipToEnd();
     });
   }
 
@@ -1596,6 +1717,18 @@
     const on = SFX.toggle();
     el.btnSound.setAttribute("aria-pressed", String(on));
   });
+
+  if (el.hudFolioBtn) {
+    el.hudFolioBtn.addEventListener("click", () => {
+      if (bookMode !== "open" || isBusy) return;
+      const def = currentSpreadDef();
+      if (!isReadablePage(def.L) || !isReadablePage(def.R)) return;
+      activeSide = activeSide === "left" ? "right" : "left";
+      setCamTarget(readingShot(activeSide), { omega: 5.4, zeta: 0.98 });
+      updateUI();
+      maybeScheduleAutoGate();
+    });
+  }
 
   el.hudBtn.addEventListener("click", () => {
     if (solutionContinueCb) { solutionContinueCb(); return; }

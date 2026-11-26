@@ -3,29 +3,34 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#fde8ee">
+  <meta name="theme-color" content="#f5efe2">
   <meta name="color-scheme" content="light">
   <meta name="robots" content="noindex, nofollow, noarchive">
-  <title>Congratulations!</title>
+  <title>GIẢI — Có mã là được</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('co_ma_la_duoc.static', filename='css/style.css') }}">
 </head>
 <body data-puzzle-image="{{ puzzle_image }}">
-  <!-- Nền: gradient + quầng sáng + tia sáng + hạt nhiễu -->
+  <!-- Nền giấy cotton rag ngà tự nhiên + khung in chìm mảnh -->
   <div class="bg" aria-hidden="true">
-    <div class="rays"></div>
-    <div class="orb orb--a" data-depth="-18"></div>
-    <div class="orb orb--b" data-depth="14"></div>
-    <div class="orb orb--c" data-depth="-6"></div>
+    <div class="paper-wash"></div>
     <div class="grain"></div>
+    <div class="folio-frame"></div>
   </div>
   <canvas id="sky" aria-hidden="true"></canvas>
   <!-- Canvas phủ toàn khung hình để 80 mảnh puzzle bay tự do vào đúng vị trí thẻ 3D -->
   <canvas id="puzzle-canvas" class="puzzle-canvas" aria-hidden="true"></canvas>
 
-  <!-- Nút bật/tắt âm thanh tinh tế góc phải trên -->
+  <!-- Chỉ báo phân cảnh biên tập yên tĩnh ở góc trái trên -->
+  <header class="folio-head" aria-label="Tiến trình chương">
+    <span class="folio-head__book">GIẢI · Chương IV</span>
+    <span class="folio-head__rule" aria-hidden="true"></span>
+    <span class="folio-head__step" id="folio-step" aria-live="polite">I / IV</span>
+  </header>
+
+  <!-- Nút bật/tắt âm thanh kiến trúc 44x44px góc phải trên -->
   <button class="sound-toggle" id="btn-sound" type="button" aria-pressed="true" aria-label="Âm thanh: Đang bật (nhấn để tắt)" title="Âm thanh: Đang bật (nhấn để tắt)">
     <svg class="sound-toggle__icon" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M11 5.5 6.8 9H4a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h2.8L11 18.5a.7.7 0 0 0 1.15-.54V6.04A.7.7 0 0 0 11 5.5Z"/>
@@ -38,33 +43,36 @@
   <main class="stage" id="stage">
     <!-- Màn 1: Trang chào mừng đầu tiên -->
     <section class="panel panel--main is-active" id="panel-main" aria-labelledby="title">
-      <p class="eyebrow reveal" style="--d:.15s"><span class="eyebrow__dot" aria-hidden="true"></span><span id="eyebrow-text">Có mã là được</span></p>
+      <p class="eyebrow reveal" style="--d:.12s">
+        <span class="eyebrow__line" aria-hidden="true"></span>
+        <span id="eyebrow-text">Có mã là được</span>
+        <span class="eyebrow__line" aria-hidden="true"></span>
+      </p>
 
       <div class="title-wrap">
-        <div class="halo" data-depth="10" aria-hidden="true">
+        <div class="halo" data-depth="8" aria-hidden="true">
           <svg viewBox="0 0 400 400">
-            <circle class="halo__ring" cx="200" cy="200" r="196"/>
-            <circle class="halo__ring halo__ring--dash" cx="200" cy="200" r="176"/>
-            <circle class="halo__ring halo__ring--fine" cx="200" cy="200" r="150"/>
+            <circle class="halo__ring" cx="200" cy="200" r="188"/>
+            <circle class="halo__ring halo__ring--dash" cx="200" cy="200" r="168"/>
+            <line class="halo__axis" x1="200" y1="4" x2="200" y2="28"/>
+            <line class="halo__axis" x1="200" y1="372" x2="200" y2="396"/>
+            <line class="halo__axis" x1="4" y1="200" x2="28" y2="200"/>
+            <line class="halo__axis" x1="372" y1="200" x2="396" y2="200"/>
           </svg>
         </div>
 
-        <svg class="twinkle twinkle--1" data-depth="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C12.9 8.6 15.4 11.1 24 12 15.4 12.9 12.9 15.4 12 24 11.1 15.4 8.6 12.9 0 12 8.6 11.1 11.1 8.6 12 0Z"/></svg>
-        <svg class="twinkle twinkle--2" data-depth="-12" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C12.9 8.6 15.4 11.1 24 12 15.4 12.9 12.9 15.4 12 24 11.1 15.4 8.6 12.9 0 12 8.6 11.1 11.1 8.6 12 0Z"/></svg>
-        <svg class="twinkle twinkle--3" data-depth="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C12.9 8.6 15.4 11.1 24 12 15.4 12.9 12.9 15.4 12 24 11.1 15.4 8.6 12.9 0 12 8.6 11.1 11.1 8.6 12 0Z"/></svg>
-
-        <h1 class="title" id="title" data-depth="5" tabindex="-1">CONGRATULATIONS!</h1>
+        <h1 class="title" id="title" data-depth="3" tabindex="-1">CONGRATULATIONS!</h1>
       </div>
 
-      <div class="divider" aria-hidden="true">
+      <div class="divider reveal" style="--d:.95s" aria-hidden="true">
         <i></i>
-        <svg viewBox="0 0 24 24"><path d="M12 2 14.2 9.8 22 12 14.2 14.2 12 22 9.8 14.2 2 12 9.8 9.8Z"/></svg>
+        <span class="divider__mark"></span>
         <i></i>
       </div>
 
-      <p class="message reveal" id="message" style="--d:1.75s">Chúc mừng bạn đã tìm được đến đây</p>
+      <p class="message reveal" id="message" style="--d:1.18s">Chúc mừng bạn đã tìm được đến đây</p>
 
-      <div class="cta-wrap reveal" style="--d:2.1s">
+      <div class="cta-wrap reveal" style="--d:1.45s">
         <button class="cta" id="btn-continue" type="button">
           <span class="cta__label" id="continue-label">Tiếp tục</span>
           <span class="cta__icon" aria-hidden="true">
@@ -78,21 +86,20 @@
     <section class="panel panel--gift" id="panel-gift" aria-labelledby="gift-title" aria-hidden="true" inert>
       <div class="gift-art reveal" style="--d:.05s" aria-hidden="true">
         <svg viewBox="0 0 120 120">
-          <path class="draw" style="--d:.15s" pathLength="1" d="M26 56H94V100A4 4 0 0 1 90 104H30A4 4 0 0 1 26 100Z"/>
-          <path class="draw" style="--d:.3s" pathLength="1" d="M19 40H101A3 3 0 0 1 104 43V53A3 3 0 0 1 101 56H19A3 3 0 0 1 16 53V43A3 3 0 0 1 19 40Z"/>
-          <path class="draw" style="--d:.5s" pathLength="1" d="M60 40V104"/>
-          <path class="draw" style="--d:.65s" pathLength="1" d="M60 40C50 22 31 24 37 35 41 42 54 41 60 40Z"/>
-          <path class="draw" style="--d:.75s" pathLength="1" d="M60 40C70 22 89 24 83 35 79 42 66 41 60 40Z"/>
-          <path class="spark" style="--d:1.2s" d="M98 14C98.5 19 100 20.5 105 21 100 21.5 98.5 23 98 28 97.5 23 96 21.5 91 21 96 20.5 97.5 19 98 14Z"/>
-          <path class="spark" style="--d:1.4s" d="M18 18C18.4 21.6 19.4 22.6 23 23 19.4 23.4 18.4 24.4 18 28 17.6 24.4 16.6 23.4 13 23 16.6 22.6 17.6 21.6 18 18Z"/>
-          <path class="spark" style="--d:1.6s" d="M108 62C108.3 64.7 109.3 65.7 112 66 109.3 66.3 108.3 67.3 108 70 107.7 67.3 106.7 66.3 104 66 106.7 65.7 107.7 64.7 108 62Z"/>
+          <path class="draw" style="--d:.12s" pathLength="1" d="M26 54H94V100H26Z"/>
+          <path class="draw" style="--d:.26s" pathLength="1" d="M20 40H100V54H20Z"/>
+          <path class="draw draw--accent" style="--d:.44s" pathLength="1" d="M60 40V100"/>
+          <path class="draw draw--accent" style="--d:.56s" pathLength="1" d="M26 75H94"/>
+          <path class="draw draw--accent" style="--d:.68s" pathLength="1" d="M60 40C49 21 31 23 36 34 40 41 53 40 60 40Z"/>
+          <path class="draw draw--accent" style="--d:.78s" pathLength="1" d="M60 40C71 21 89 23 84 34 80 41 67 40 60 40Z"/>
+          <path class="draw" style="--d:.9s" pathLength="1" d="M52 40 L44 50 M68 40 L76 50"/>
         </svg>
       </div>
-      <p class="eyebrow eyebrow--soft reveal" style="--d:.35s" id="gift-eyebrow">Dành riêng cho bạn</p>
-      <h2 class="gift-title reveal" style="--d:.5s" id="gift-title" tabindex="-1">Bạn thật tuyệt vời!</h2>
+      <p class="eyebrow eyebrow--soft reveal" style="--d:.3s" id="gift-eyebrow">Dành riêng cho bạn</p>
+      <h2 class="gift-title reveal" style="--d:.44s" id="gift-title" tabindex="-1">Bạn thật tuyệt vời!</h2>
       <div class="gift-text" id="gift-text"></div>
 
-      <div class="gift-actions reveal" style="--d:1.05s">
+      <div class="gift-actions reveal" style="--d:.95s">
         <div class="cta-wrap cta-wrap--inline">
           <button class="cta" id="btn-to-review" type="button">
             <span class="cta__label" id="gift-continue-label">Tiếp tục</span>
@@ -110,8 +117,8 @@
 
     <!-- Màn 3: Cùng xem lại nhé (80 mảnh ghép + 3D Gallery Card có câu hỏi ở mặt sau) -->
     <section class="panel panel--review" id="panel-review" aria-labelledby="review-title" aria-hidden="true" inert>
-      <p class="eyebrow eyebrow--soft reveal" style="--d:.08s" id="review-eyebrow">80 mảnh ghép · Một kỷ niệm</p>
-      <h2 class="review-title reveal" style="--d:.2s" id="review-title" tabindex="-1">Cùng xem lại nhé</h2>
+      <p class="eyebrow eyebrow--soft reveal" style="--d:.06s" id="review-eyebrow">80 mảnh ghép · Một kỷ niệm</p>
+      <h2 class="review-title reveal" style="--d:.18s" id="review-title" tabindex="-1">Cùng xem lại nhé</h2>
 
       <div class="card-stage" id="card-stage">
         <div class="card-aura" id="card-aura" aria-hidden="true"></div>
@@ -133,7 +140,7 @@
 
             <div class="pc-face pc-back">
               <div class="pc-back-paper">
-                <span class="pc-back-head" id="card-back-head" aria-hidden="true">✦</span>
+                <span class="pc-back-head" id="card-back-head" aria-hidden="true">No. IV · Mặt sau</span>
                 <div class="pc-back-body">
                   <p class="pc-back-question" id="card-question">Có mã là được, bạn đã tìm thấy chưa ?</p>
                   <p class="pc-back-sub" id="card-question-sub"></p>
@@ -146,7 +153,7 @@
                     </button>
                   </div>
                 </div>
-                <span class="pc-back-foot" aria-hidden="true"><i></i><b>♥</b><i></i></span>
+                <span class="pc-back-foot" aria-hidden="true"><i></i><b></b><i></i></span>
               </div>
               <span class="pc-fx pc-glare" aria-hidden="true"></span>
               <span class="pc-fx pc-shine" aria-hidden="true"></span>
@@ -158,7 +165,7 @@
       <p class="review-hint" id="review-hint" aria-live="polite"></p>
 
       <div class="review-actions" id="review-actions">
-        <button class="pill-btn" id="btn-flip" type="button">
+        <button class="pill-btn pill-btn--primary" id="btn-flip" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/></svg>
           <span id="flip-label">Lật mặt sau</span>
         </button>
@@ -173,116 +180,94 @@
       </div>
     </section>
 
-    <!-- Màn 4: Chúc mừng sinh nhật — Vẽ bánh kem nghệ thuật & gõ lời chúc đồng thời -->
+    <!-- Màn 4: Chúc mừng sinh nhật — Bản khắc bánh kem tinh tế & gõ lời chúc đồng thời -->
     <section class="panel panel--birthday" id="panel-birthday" aria-labelledby="birthday-title" aria-hidden="true" inert>
-      <p class="eyebrow eyebrow--soft reveal" style="--d:.08s"><span class="eyebrow__dot" aria-hidden="true"></span><span id="birthday-eyebrow">Tuổi mới rực rỡ</span></p>
-      <h2 class="birthday-title reveal" style="--d:.2s" id="birthday-title" tabindex="-1">Chúc mừng sinh nhật</h2>
+      <p class="eyebrow eyebrow--soft reveal" style="--d:.06s"><span id="birthday-eyebrow">Tuổi mới rực rỡ</span></p>
+      <h2 class="birthday-title reveal" style="--d:.18s" id="birthday-title" tabindex="-1">Chúc mừng sinh nhật</h2>
 
-      <!-- Chiếc bánh kem nét vẽ mảnh kết hợp màu pastel loang nhẹ & nến lung linh -->
       <div class="cake-art" id="cake-art" aria-hidden="true">
         <div class="cake-glow"></div>
         <svg viewBox="0 0 220 198">
           <defs>
             <linearGradient id="cmld-tier-bottom" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#fde8ef"/>
-              <stop offset="55%" stop-color="#f8cad9"/>
-              <stop offset="100%" stop-color="#f2b5c8"/>
+              <stop offset="0%" stop-color="#f2ded9"/>
+              <stop offset="55%" stop-color="#e4c2bb"/>
+              <stop offset="100%" stop-color="#d5ab9f"/>
             </linearGradient>
             <linearGradient id="cmld-tier-top" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#fffdf9"/>
-              <stop offset="100%" stop-color="#fde8dc"/>
+              <stop offset="0%" stop-color="#fcf8f0"/>
+              <stop offset="100%" stop-color="#efe3d0"/>
             </linearGradient>
             <radialGradient id="cmld-flame-grad" cx="50%" cy="68%" r="60%">
-              <stop offset="0%" stop-color="#fffdf2"/>
-              <stop offset="45%" stop-color="#ffd98e"/>
-              <stop offset="100%" stop-color="#ee9478" stop-opacity="0.9"/>
+              <stop offset="0%" stop-color="#fffdf4"/>
+              <stop offset="48%" stop-color="#f2cb80"/>
+              <stop offset="100%" stop-color="#c97d50" stop-opacity="0.92"/>
             </radialGradient>
           </defs>
 
-          <!-- Lớp màu nước pastel hiện dần mềm mại khi nét vẽ hoàn thiện -->
+          <!-- Lớp màu wash ấm áp như tranh khắc thủ công -->
           <g class="cake-fills">
-            <!-- Tầng dưới hồng phấn -->
-            <rect x="42" y="112" width="136" height="48" rx="9" fill="url(#cmld-tier-bottom)"/>
-            <!-- Tầng trên trắng kem -->
-            <rect x="64" y="72" width="92" height="40" rx="8" fill="url(#cmld-tier-top)"/>
-            <!-- Kem phủ mềm tầng trên & tầng dưới -->
-            <path d="M64 80 A8 8 0 0 1 72 72 H148 A8 8 0 0 1 156 80 V85 Q144.5 93 133 85 T110 85 T87 85 T64 85 Z" fill="#ffffff" fill-opacity="0.9"/>
-            <path d="M42 120 A8 8 0 0 1 50 112 H170 A8 8 0 0 1 178 120 V126 Q166.7 135 155.3 126 T132.7 126 T110 126 T87.3 126 T64.7 126 T42 126 Z" fill="#fffaf6" fill-opacity="0.92"/>
-            <!-- Đĩa bánh sứ trắng kem -->
-            <rect x="26" y="160" width="168" height="6" rx="3" fill="#fffaf5"/>
-            <!-- 3 cây nến thanh mảnh -->
-            <rect x="88" y="45" width="4" height="27" rx="2" fill="#fffaf6"/>
-            <rect x="108" y="41" width="4" height="31" rx="2" fill="#fde3ea"/>
-            <rect x="128" y="45" width="4" height="27" rx="2" fill="#fffaf6"/>
-            <!-- Hạt ngọc & quả mọng nhỏ -->
-            <circle cx="76" cy="71" r="3.2" fill="#de7595"/>
-            <circle cx="144" cy="71" r="3.2" fill="#de7595"/>
-            <circle cx="54" cy="111" r="3.4" fill="#de7595"/>
-            <circle cx="166" cy="111" r="3.4" fill="#de7595"/>
-            <circle cx="65" cy="144" r="2" fill="#e6b99c"/>
-            <circle cx="88" cy="144" r="2" fill="#e6b99c"/>
-            <circle cx="132" cy="144" r="2" fill="#e6b99c"/>
-            <circle cx="155" cy="144" r="2" fill="#e6b99c"/>
+            <rect x="42" y="112" width="136" height="48" rx="4" fill="url(#cmld-tier-bottom)"/>
+            <rect x="64" y="72" width="92" height="40" rx="4" fill="url(#cmld-tier-top)"/>
+            <path d="M64 78 A4 4 0 0 1 68 72 H152 A4 4 0 0 1 156 78 V85 Q144.5 92 133 85 T110 85 T87 85 T64 85 Z" fill="#fdfaf3" fill-opacity="0.92"/>
+            <path d="M42 118 A4 4 0 0 1 46 112 H174 A4 4 0 0 1 178 118 V126 Q166.7 134 155.3 126 T132.7 126 T110 126 T87.3 126 T64.7 126 T42 126 Z" fill="#fbf6ec" fill-opacity="0.94"/>
+            <rect x="26" y="160" width="168" height="5" rx="2" fill="#f7efe1"/>
+            <rect x="88" y="45" width="4" height="27" rx="1" fill="#fbf6ec"/>
+            <rect x="108" y="41" width="4" height="31" rx="1" fill="#efe0dc"/>
+            <rect x="128" y="45" width="4" height="27" rx="1" fill="#fbf6ec"/>
+            <circle cx="76" cy="71" r="2.8" fill="#8e4349"/>
+            <circle cx="144" cy="71" r="2.8" fill="#8e4349"/>
+            <circle cx="54" cy="111" r="3" fill="#8e4349"/>
+            <circle cx="166" cy="111" r="3" fill="#8e4349"/>
+            <circle cx="65" cy="144" r="1.8" fill="#b08850"/>
+            <circle cx="88" cy="144" r="1.8" fill="#b08850"/>
+            <circle cx="132" cy="144" r="1.8" fill="#b08850"/>
+            <circle cx="155" cy="144" r="1.8" fill="#b08850"/>
           </g>
 
-          <!-- Các nét vẽ tuần tự tạo hình chiếc bánh kem -->
+          <!-- Các nét khắc mảnh tuần tự -->
           <g class="cake-strokes">
-            <!-- 1. Đĩa & chân đế bánh -->
-            <path class="cake-draw" style="--d:.08s;--dur:1.05s" pathLength="1" d="M26 160 H194 A3 3 0 0 1 194 166 H26 A3 3 0 0 1 26 160 Z"/>
-            <path class="cake-draw" style="--d:.24s;--dur:.9s" pathLength="1" d="M97 166 C97 175 89 181 79 183 M123 166 C123 175 131 181 141 183 M72 183 H148"/>
-
-            <!-- 2. Tầng bánh lớn -->
-            <path class="cake-draw" style="--d:.42s;--dur:1.15s" pathLength="1" d="M42 160 V120 A8 8 0 0 1 50 112 H170 A8 8 0 0 1 178 120 V160"/>
-            <!-- Đường kem lượn sóng tầng dưới -->
-            <path class="cake-draw cake-draw--soft" style="--d:.72s;--dur:1.05s" pathLength="1" d="M42 126 Q53.3 135 64.7 126 T87.3 126 T110 126 T132.7 126 T155.3 126 T178 126"/>
-            <!-- Nơ ruy-băng nhỏ ở chính giữa -->
+            <path class="cake-draw" style="--d:.08s;--dur:1.05s" pathLength="1" d="M26 160 H194 V165 H26 Z"/>
+            <path class="cake-draw" style="--d:.24s;--dur:.9s" pathLength="1" d="M97 165 C97 175 89 181 79 183 M123 165 C123 175 131 181 141 183 M72 183 H148"/>
+            <path class="cake-draw" style="--d:.42s;--dur:1.15s" pathLength="1" d="M42 160 V116 A4 4 0 0 1 46 112 H174 A4 4 0 0 1 178 116 V160"/>
+            <path class="cake-draw cake-draw--soft" style="--d:.72s;--dur:1.05s" pathLength="1" d="M42 126 Q53.3 134 64.7 126 T87.3 126 T110 126 T132.7 126 T155.3 126 T178 126"/>
             <path class="cake-draw cake-draw--gold" style="--d:.95s;--dur:.95s" pathLength="1" d="M110 144 C103 136 95 139 98 145 C100 149 106 146 110 144 C114 146 120 149 122 145 C125 139 117 136 110 144 Z M107 146 L102 154 M113 146 L118 154"/>
-
-            <!-- 3. Tầng bánh trên -->
-            <path class="cake-draw" style="--d:1.05s;--dur:1.05s" pathLength="1" d="M64 112 V80 A8 8 0 0 1 72 72 H148 A8 8 0 0 1 156 80 V112"/>
-            <!-- Đường kem lượn sóng tầng trên -->
-            <path class="cake-draw cake-draw--soft" style="--d:1.3s;--dur:.95s" pathLength="1" d="M64 85 Q75.5 93 87 85 T110 85 T133 85 T156 85"/>
-
-            <!-- 4. Ba cây nến & bấc nến -->
-            <path class="cake-draw" style="--d:1.48s;--dur:.75s" pathLength="1" d="M88 72 V47 A2 2 0 0 1 92 47 V72 M90 45 V41"/>
-            <path class="cake-draw" style="--d:1.58s;--dur:.75s" pathLength="1" d="M108 72 V43 A2 2 0 0 1 112 43 V72 M110 41 V37"/>
-            <path class="cake-draw" style="--d:1.68s;--dur:.75s" pathLength="1" d="M128 72 V47 A2 2 0 0 1 132 47 V72 M130 45 V41"/>
+            <path class="cake-draw" style="--d:1.05s;--dur:1.05s" pathLength="1" d="M64 112 V76 A4 4 0 0 1 68 72 H152 A4 4 0 0 1 156 76 V112"/>
+            <path class="cake-draw cake-draw--soft" style="--d:1.3s;--dur:.95s" pathLength="1" d="M64 85 Q75.5 92 87 85 T110 85 T133 85 T156 85"/>
+            <path class="cake-draw" style="--d:1.48s;--dur:.75s" pathLength="1" d="M88 72 V46 H92 V72 M90 45 V41"/>
+            <path class="cake-draw" style="--d:1.58s;--dur:.75s" pathLength="1" d="M108 72 V42 H112 V72 M110 41 V37"/>
+            <path class="cake-draw" style="--d:1.68s;--dur:.75s" pathLength="1" d="M128 72 V46 H132 V72 M130 45 V41"/>
           </g>
 
-          <!-- Ngọn nến thắp sáng ấm áp -->
+          <!-- Ánh nến ấm -->
           <g class="cake-flames">
             <g class="cake-flame" style="--fd:1.95s;--sw:0s">
-              <circle cx="90" cy="34" r="11" fill="#ffd98e" fill-opacity="0.28"/>
-              <path d="M90 24 C94 30 94.5 35.5 90 38.5 C85.5 35.5 86 30 90 24 Z" fill="url(#cmld-flame-grad)"/>
+              <circle cx="90" cy="34" r="10" fill="#e9c175" fill-opacity="0.24"/>
+              <path d="M90 24 C93.8 30 94.2 35.5 90 38.5 C85.8 35.5 86.2 30 90 24 Z" fill="url(#cmld-flame-grad)"/>
             </g>
             <g class="cake-flame" style="--fd:2.08s;--sw:-0.4s">
-              <circle cx="110" cy="29" r="13" fill="#ffd98e" fill-opacity="0.34"/>
-              <path d="M110 18 C114.5 25 115 31 110 34.5 C105 31 105.5 25 110 18 Z" fill="url(#cmld-flame-grad)"/>
+              <circle cx="110" cy="29" r="12" fill="#e9c175" fill-opacity="0.3"/>
+              <path d="M110 18 C114.2 25 114.8 31 110 34.5 C105.2 31 105.8 25 110 18 Z" fill="url(#cmld-flame-grad)"/>
             </g>
             <g class="cake-flame" style="--fd:2.2s;--sw:-0.8s">
-              <circle cx="130" cy="34" r="11" fill="#ffd98e" fill-opacity="0.28"/>
-              <path d="M130 24 C134 30 134.5 35.5 130 38.5 C125.5 35.5 126 30 130 24 Z" fill="url(#cmld-flame-grad)"/>
+              <circle cx="130" cy="34" r="10" fill="#e9c175" fill-opacity="0.24"/>
+              <path d="M130 24 C133.8 30 134.2 35.5 130 38.5 C125.8 35.5 126.2 30 130 24 Z" fill="url(#cmld-flame-grad)"/>
             </g>
           </g>
-
-          <!-- Hạt sao lấp lánh quanh bánh -->
-          <path class="cake-spark" style="--sd:2.25s" d="M46 50 C46.6 54.4 48.1 55.9 52.5 56.5 C48.1 57.1 46.6 58.6 46 63 C45.4 58.6 43.9 57.1 39.5 56.5 C43.9 55.9 45.4 54.4 46 50 Z"/>
-          <path class="cake-spark" style="--sd:2.45s" d="M175 44 C175.5 47.6 176.9 49 180.5 49.5 C176.9 50 175.5 51.4 175 55 C174.5 51.4 173.1 50 169.5 49.5 C173.1 49 174.5 47.6 175 44 Z"/>
-          <path class="cake-spark" style="--sd:2.65s" d="M186 96 C186.4 98.8 187.4 99.8 190.2 100.2 C187.4 100.6 186.4 101.6 186 104.4 C185.6 101.6 184.6 100.6 181.8 100.2 C184.6 99.8 185.6 98.8 186 96 Z"/>
         </svg>
       </div>
 
-      <!-- Thiệp lời chúc hiệu ứng Typewriter (chạy đồng thời lúc bánh kem được vẽ) -->
-      <div class="wish-card reveal" style="--d:.3s" id="wish-card">
+      <!-- Thiệp thư từ giấy ngà kẻ viền kép tinh tế -->
+      <div class="wish-card reveal" style="--d:.28s" id="wish-card">
         <div class="wish-card__inner">
           <p class="wish-card__line wish-card__line--body" id="bd-line-0"></p>
-          <span class="wish-card__sep" id="bd-sep" aria-hidden="true"><i></i><b>✦</b><i></i></span>
+          <span class="wish-card__sep" id="bd-sep" aria-hidden="true"><i></i><b></b><i></i></span>
           <p class="wish-card__line wish-card__line--closing" id="bd-line-1"></p>
         </div>
       </div>
 
       <div class="birthday-actions" id="birthday-actions">
-        <button class="pill-btn" id="btn-replay-birthday" type="button">
+        <button class="pill-btn pill-btn--primary" id="btn-replay-birthday" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4.5v4h4"/></svg>
           <span id="bd-replay-label">Xem lại</span>
         </button>

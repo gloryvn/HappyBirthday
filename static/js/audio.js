@@ -1,12 +1,20 @@
 /* Hệ thống âm thanh Web Audio: nhạc nền dịu dàng + âm thanh tự phát.
-   Dùng AudioContext nên phát được cả khi điện thoại đang bật chế độ im lặng.
-   Lưu ý: trình duyệt chỉ cho phép khởi tạo sau một lần chạm/click (Sound.init được gọi khi bấm nút mở quà). */
+   Đồng bộ nút âm thanh SVG kiến trúc (không ghi đè bằng emoji). */
 const Sound = {
   on: true, ctx: null, master: null, buses: {}, musicBuf: null, procedural: false,
   BAR: 4.8,
   CHORDS: [[48, 64, 67, 71, 74], [45, 64, 67, 71, 72], [41, 60, 65, 69, 72], [43, 62, 67, 71, 74]],
   PAT: [1, 2, 3, 4, 3, 2, 4, 3],
   freq: m => 440 * Math.pow(2, (m - 69) / 12),
+  syncUI() {
+    const btn = document.getElementById('snd');
+    if (!btn) return;
+    btn.classList.toggle('is-muted', !this.on);
+    btn.setAttribute('aria-pressed', String(this.on));
+    const label = this.on ? 'Âm thanh: Đang bật (nhấn để tắt)' : 'Âm thanh: Đang tắt (nhấn để bật)';
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+  },
   init() {
     if (this.ctx) { this.ctx.resume(); return; }
     try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
@@ -22,6 +30,7 @@ const Sound = {
       const g = c.createGain(); g.gain.value = v; g.connect(this.master); g.connect(dly); this.buses[k] = g;
     });
     this.startMusic(s); this.startAmbient(s);
+    this.syncUI();
   },
   startMusic(s) {
     if (s.music) {
@@ -87,7 +96,7 @@ const Sound = {
   chime() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => { if (this.on && this.ctx) this.tone(f, this.ctx.currentTime + i * .12, .09, .5); }); },
   toggle() {
     this.on = !this.on;
-    $('#snd').textContent = this.on ? '🔊' : '🔇';
+    this.syncUI();
     if (!this.ctx) return;
     const t = this.ctx.currentTime, g = this.master.gain;
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);

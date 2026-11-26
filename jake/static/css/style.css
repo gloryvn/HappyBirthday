@@ -1,41 +1,72 @@
 /* ==========================================================================
-   Minimal 3D Photocard Showcase
+   GIẢI · HIỆN VẬT CHƯƠNG III — Jake 3D Archival Photocard Exhibition
+   Design System: Obsidian Darkroom · Archival Rag Board · Oxidized Brass
+   Zero neon gradients · Zero glassmorphic pills · Crisp 2px geometry
    ========================================================================== */
 
 :root {
-  --bg-0: #040405;
-  --bg-1: #0b0b0d;
-  --bg-2: #17181b;
-  --ink: rgba(235, 236, 245, 0.5);
-  --line: rgba(255, 255, 255, 0.13);
-  --focus: rgba(255, 255, 255, 0.9);
+  /* Atmospheric Darkroom Surfaces (Unified with GIẢI tokens.css) */
+  --bg-canvas: #090807;
+  --bg-stage: #100e0b;
+  --bg-glow: #1a1611;
+  --bg-surface: #16130f;
 
-  /* Tỷ lệ card (rộng / cao) - JS cập nhật theo kích thước ảnh front thật */
+  /* Typography & Oxidized Brass Foil (WCAG AA/AAA Verified) */
+  --text-primary: #f0e9dc;          /* 16.1:1 on bg-canvas */
+  --text-secondary: #b9af9f;        /* 8.8:1 on bg-canvas */
+  --text-muted: #8f8474;            /* 5.0:1 on bg-canvas */
+  --brass-300: #e5cfa6;
+  --brass-400: #cbb082;
+  --brass-line: rgba(203, 176, 130, 0.22);
+  --brass-line-strong: rgba(229, 207, 166, 0.54);
+  --brass-wash: rgba(203, 176, 130, 0.08);
+  --brass-wash-hover: rgba(203, 176, 130, 0.15);
+
+  /* Editorial Font Stack */
+  --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-serif: "Lora", Georgia, "Times New Roman", serif;
+  --font-sans: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+
+  /* Geometry & Motion */
+  --radius-sharp: 2px;
+  --ease-out: cubic-bezier(0.19, 1, 0.22, 1);
+
+  /* Physical Card Proportions — updated dynamically from front image */
   --ratio: 0.79;
-  --w: min(72vw, calc(58vh * var(--ratio)), 440px);
-  --t: calc(var(--w) * 0.014);   /* độ dày card */
-  --r: calc(var(--w) * 0.012);   /* bo góc rất nhẹ */
+  --w: min(72vw, calc(57vh * var(--ratio)), 420px);
+  --t: calc(var(--w) * 0.014);
+  --r: calc(var(--w) * 0.016);
 }
 
 @supports (height: 1svh) {
-  :root { --w: min(72vw, calc(58svh * var(--ratio)), 440px); }
+  :root {
+    --w: min(72vw, calc(57svh * var(--ratio)), 420px);
+  }
 }
 
-*, *::before, *::after { box-sizing: border-box; }
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brass-300);
+  outline-offset: 3px;
+}
 
 html, body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: var(--bg-1);
-  color: var(--ink);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  background: var(--bg-canvas);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
 }
 
 /* --------------------------------------------------------------------------
-   Stage & background
+   Exhibition Stage & Subtle Analog Grain
    -------------------------------------------------------------------------- */
 
 .stage {
@@ -45,7 +76,8 @@ html, body {
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: radial-gradient(120% 90% at 50% 42%, var(--bg-2) 0%, var(--bg-1) 55%, var(--bg-0) 100%);
+  background:
+    radial-gradient(95% 75% at 50% 46%, var(--bg-glow) 0%, var(--bg-stage) 54%, var(--bg-canvas) 100%);
   touch-action: none;
   cursor: grab;
   user-select: none;
@@ -53,28 +85,122 @@ html, body {
   -webkit-touch-callout: none;
 }
 
-.stage.is-dragging { cursor: grabbing; }
+.stage.is-dragging {
+  cursor: grabbing;
+}
 
-/* Quầng sáng sau card, di chuyển nhẹ theo góc nghiêng (chỉ dùng transform). */
+.grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+
+/* Warm museum spotlight behind artifact — transforms only */
 .aura {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 120vmin;
-  height: 120vmin;
-  margin: -60vmin 0 0 -60vmin;
-  background:
-    radial-gradient(closest-side, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 70%);
+  width: 112vmin;
+  height: 112vmin;
+  margin: -56vmin 0 0 -56vmin;
+  background: radial-gradient(
+    closest-side,
+    rgba(229, 207, 166, 0.085),
+    rgba(203, 176, 130, 0.025) 46%,
+    rgba(9, 8, 7, 0) 72%
+  );
   pointer-events: none;
   will-change: transform;
 }
 
 /* --------------------------------------------------------------------------
-   3D scene
+   Top Editorial Plaque (Non-interactive so full canvas stays draggable)
+   -------------------------------------------------------------------------- */
+
+.plaque {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding:
+    calc(env(safe-area-inset-top, 0px) + clamp(16px, 3vh, 28px))
+    clamp(18px, 4vw, 44px)
+    0;
+  pointer-events: none;
+}
+
+.plaque__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.plaque__rubric {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--brass-400);
+}
+
+.plaque__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3vw, 30px);
+  font-weight: 500;
+  font-style: italic;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+  color: var(--text-primary);
+}
+
+.plaque__side {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.plaque__index {
+  color: var(--brass-400);
+  font-variant-numeric: tabular-nums;
+}
+
+.plaque__rule {
+  width: 22px;
+  height: 1px;
+  background: var(--brass-line-strong);
+}
+
+.plaque__face {
+  min-width: 78px;
+  text-align: right;
+  color: var(--text-primary);
+}
+
+/* --------------------------------------------------------------------------
+   3D Photocard Artifact
    -------------------------------------------------------------------------- */
 
 .scene {
   position: relative;
+  z-index: 2;
   width: var(--w);
   aspect-ratio: var(--ratio);
   perspective: calc(var(--w) * 3.4);
@@ -85,7 +211,7 @@ html, body {
   --mx: 50%;
   --my: 50%;
   --sx: 50%;
-    --glare: 0.2;
+  --glare: 0.2;
 
   position: relative;
   width: 100%;
@@ -94,11 +220,10 @@ html, body {
   will-change: transform;
 }
 
-/* Bốn mặt bên tạo độ dày thật của card. Không dùng các lớp phẳng phủ toàn
-   bộ bề mặt vì ở góc nghiêng chúng sẽ đè lên mặt trước/sau. */
+/* Warm archival cotton-core thickness */
 .edge {
   position: absolute;
-  background: linear-gradient(180deg, #45454b, #303034);
+  background: linear-gradient(180deg, #dfd4c1, #9e907a);
   pointer-events: none;
 }
 
@@ -119,7 +244,7 @@ html, body {
   width: var(--t);
   height: 100%;
   transform: rotateY(90deg);
-  background: linear-gradient(90deg, #47474d, #2e2e32);
+  background: linear-gradient(90deg, #e3d8c6, #968872);
 }
 
 .edge--left { left: calc(var(--t) / -2); }
@@ -143,7 +268,7 @@ html, body {
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 0.5s ease;
+  transition: opacity 0.5s var(--ease-out);
   pointer-events: none;
   -webkit-user-drag: none;
 }
@@ -152,7 +277,7 @@ html, body {
 .face.is-missing img { display: none; }
 
 /* --------------------------------------------------------------------------
-   Day counter on the back face
+   Back-Face Archival Day Counter (2024-02-06 UTC)
    -------------------------------------------------------------------------- */
 
 .day-counter {
@@ -163,16 +288,16 @@ html, body {
   align-items: center;
   justify-content: center;
   padding: 0 10%;
-  color: #0a0a0a;
-  font-family: "Times New Roman", "Noto Serif", "Liberation Serif", serif;
-  font-weight: 400;
+  color: #14110e;
+  font-family: var(--font-display);
+  font-weight: 500;
   line-height: 1.12;
   text-align: center;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
   opacity: 0;
-  transition: opacity 0.45s ease 0.15s;
+  transition: opacity 0.45s var(--ease-out) 0.15s;
 }
 
 .face.is-loaded .day-counter { opacity: 1; }
@@ -186,43 +311,47 @@ html, body {
 .day-counter__brand {
   display: block;
   font-size: calc(var(--w) * 0.088);
+  font-weight: 600;
   line-height: 1.1;
-  letter-spacing: 0.005em;
+  letter-spacing: 0.04em;
 }
 
 .day-counter__number {
   display: block;
   font-size: calc(var(--w) * 0.3);
-  line-height: 0.95;
-  margin: calc(var(--w) * 0.045) 0 calc(var(--w) * 0.02);
+  font-weight: 600;
+  line-height: 0.94;
+  margin: calc(var(--w) * 0.042) 0 calc(var(--w) * 0.02);
   font-variant-numeric: lining-nums tabular-nums;
 }
 
-/* Khi ảnh lỗi */
+/* Missing-image archival fallback */
 .fallback {
   position: absolute;
   inset: 0;
   display: none;
   align-items: center;
   justify-content: center;
-  padding: 12%;
+  padding: 14%;
   text-align: center;
-  font-size: calc(var(--w) * 0.045);
-  color: rgba(235, 236, 245, 0.55);
-  background: linear-gradient(160deg, #1b1d2b, #0c0d14);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: calc(var(--w) * 0.046);
+  color: var(--text-secondary);
+  border: 1px solid var(--brass-line);
+  background: var(--bg-surface);
 }
 
 .face.is-missing .fallback { display: flex; }
 
 /* --------------------------------------------------------------------------
-   Surface effects (nằm trên bề mặt, không che ảnh gốc)
+   Surface Lighting & Floor Shadow
    -------------------------------------------------------------------------- */
 
 .fx {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  /* Hiệu ứng chỉ nằm trong hình dáng của ảnh (giữ nguyên răng cưa / alpha) */
   -webkit-mask: var(--shape, none) center / 100% 100% no-repeat;
   mask: var(--shape, none) center / 100% 100% no-repeat;
 }
@@ -230,9 +359,9 @@ html, body {
 .glare {
   background: radial-gradient(
     farthest-corner circle at var(--mx) var(--my),
-    rgba(255, 255, 255, 0.34),
-    rgba(255, 255, 255, 0.08) 38%,
-    rgba(255, 255, 255, 0) 68%
+    rgba(255, 249, 238, 0.32),
+    rgba(255, 249, 238, 0.08) 38%,
+    rgba(255, 249, 238, 0) 68%
   );
   opacity: var(--glare);
 }
@@ -240,9 +369,9 @@ html, body {
 .shine {
   background: linear-gradient(
     110deg,
-    rgba(255, 255, 255, 0) 40%,
-    rgba(255, 255, 255, 0.16) 50%,
-    rgba(255, 255, 255, 0) 60%
+    rgba(255, 248, 235, 0) 40%,
+    rgba(255, 248, 235, 0.15) 50%,
+    rgba(255, 248, 235, 0) 60%
   );
   background-size: 300% 100%;
   background-position: var(--sx) 0;
@@ -256,14 +385,14 @@ html, body {
   width: 92%;
   height: 20%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0));
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.76), rgba(0, 0, 0, 0));
   transform: translate(-50%, 0);
   pointer-events: none;
   will-change: transform, opacity;
 }
 
 /* --------------------------------------------------------------------------
-   UI
+   Bottom Architectural Controls (Hairline 2px Geometry, >= 44px Touch Targets)
    -------------------------------------------------------------------------- */
 
 .ui {
@@ -271,88 +400,139 @@ html, body {
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + 22px);
+  z-index: 5;
+  padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + clamp(16px, 2.8vh, 26px));
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   pointer-events: none;
 }
 
 .controls {
-  display: flex;
-  gap: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   pointer-events: auto;
   cursor: default;
 }
 
 .btn {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.04);
-  color: rgba(235, 236, 245, 0.78);
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid var(--brass-line);
+  border-radius: var(--radius-sharp);
+  background: rgba(22, 19, 15, 0.86);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
   cursor: pointer;
-  transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease, transform 0.25s ease;
+  touch-action: manipulation;
+  transition:
+    background 0.2s var(--ease-out),
+    border-color 0.2s var(--ease-out),
+    color 0.2s var(--ease-out),
+    transform 0.12s ease;
+}
+
+.btn--primary {
+  border-color: var(--brass-line-strong);
+  background: var(--brass-wash);
+  color: var(--text-primary);
+  font-weight: 500;
 }
 
 .btn svg {
-  width: 20px;
-  height: 20px;
+  width: 15px;
+  height: 15px;
+  flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.6;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.btn:hover { background: rgba(255, 255, 255, 0.09); color: #fff; }
-.btn:active { transform: scale(0.94); }
-.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.btn--primary svg {
+  stroke: var(--brass-300);
+}
 
-.btn[aria-pressed="true"] {
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.55);
-  background: rgba(255, 255, 255, 0.14);
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover {
+    background: rgba(203, 176, 130, 0.09);
+    border-color: var(--brass-line-strong);
+    color: var(--text-primary);
+  }
+  .btn--primary:hover {
+    background: var(--brass-wash-hover);
+    border-color: var(--brass-300);
+    color: #ffffff;
+  }
+}
+
+.btn:active {
+  transform: scale(0.98);
 }
 
 .hint {
   margin: 0;
-  font-size: 12px;
-  letter-spacing: 0.04em;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 300;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
   text-align: center;
 }
 
-.toast {
-  position: absolute;
-  left: 50%;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
-  max-width: min(86vw, 420px);
-  margin: 0;
-  padding: 9px 16px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: rgba(14, 15, 24, 0.92);
-  color: rgba(235, 236, 245, 0.85);
-  font-size: 12.5px;
-  line-height: 1.4;
-  text-align: center;
-  opacity: 0;
-  transform: translate(-50%, 6px);
-  transition: opacity 0.3s ease, transform 0.3s ease;
-  pointer-events: none;
-}
+/* --------------------------------------------------------------------------
+   Responsive Refinements
+   -------------------------------------------------------------------------- */
 
-.toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+@media (max-width: 520px) {
+  :root {
+    --w: min(76vw, calc(54svh * var(--ratio)), 360px);
+  }
+  .plaque {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .plaque__rule {
+    width: 14px;
+  }
+  .controls {
+    gap: 6px;
+  }
+  .btn {
+    padding: 10px 12px;
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    gap: 6px;
+  }
+}
 
 @media (max-height: 520px) {
-  :root { --w: min(72vw, calc(50vh * var(--ratio)), 440px); }
+  :root {
+    --w: min(70vw, calc(48vh * var(--ratio)), 380px);
+  }
+  .hint {
+    display: none;
+  }
+  .ui {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .face img, .btn, .toast { transition: none; }
+  .face img, .btn, .day-counter {
+    transition: none;
+  }
 }

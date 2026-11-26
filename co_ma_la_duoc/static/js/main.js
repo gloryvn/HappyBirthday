@@ -1,9 +1,10 @@
 /* ==========================================================================
-   /co-ma-la-duoc — Điều phối 4 màn hình & hiệu ứng thị giác + thính giác:
-   1. Màn chào mừng: CONGRATULATIONS! + lời chào + pháo giấy pastel
-   2. Màn "Bạn thật tuyệt vời!": hộp quà nét vẽ + lời dẫn kết nối mảnh ghép
+   GIẢI · CHƯƠNG IV — /co-ma-la-duoc (main.js)
+   Điều phối 4 màn hình & hiệu ứng thị giác + thính giác trên nền giấy ngà:
+   1. Màn chào mừng: CONGRATULATIONS! + lời dẫn biên tập + pháo giấy thủ công
+   2. Màn "Bạn thật tuyệt vời!": hộp quà bản khắc + lời dẫn kết nối mảnh ghép
    3. Màn "Cùng xem lại nhé": 80 mảnh puzzle ghép thành lego-picture.webp + 3D Card
-   4. Màn "Chúc mừng sinh nhật": vẽ chiếc bánh kem nghệ thuật & gõ lời chúc đồng thời
+   4. Màn "Chúc mừng sinh nhật": bản khắc bánh kem & gõ lời chúc đồng thời
    ========================================================================== */
 (() => {
   "use strict";
@@ -29,6 +30,7 @@
 
   const el = {
     stage: $("#stage"),
+    folioStep: $("#folio-step"),
     btnSound: $("#btn-sound"),
     main: $("#panel-main"),
     gift: $("#panel-gift"),
@@ -111,14 +113,18 @@
     paragraphs.forEach((t, i) => {
       const p = document.createElement("p");
       p.className = "reveal";
-      p.style.setProperty("--d", (0.7 + i * 0.15).toFixed(2) + "s");
+      p.style.setProperty("--d", (0.58 + i * 0.14).toFixed(2) + "s");
       p.textContent = t;
       el.giftText.appendChild(p);
     });
 
     if (reviewCfg.eyebrow) el.reviewEyebrow.textContent = reviewCfg.eyebrow;
     if (reviewCfg.title) el.reviewTitle.textContent = reviewCfg.title;
-    if (reviewCfg.cardBackHead) el.cardBackHead.textContent = reviewCfg.cardBackHead;
+    if (reviewCfg.cardBackHead) {
+      el.cardBackHead.textContent = reviewCfg.cardBackHead === "✦"
+        ? "No. IV · Mặt sau"
+        : reviewCfg.cardBackHead;
+    }
     if (reviewCfg.cardQuestion) el.cardQuestion.textContent = reviewCfg.cardQuestion;
     el.cardQuestionSub.textContent = reviewCfg.cardQuestionSub || "";
     if (reviewCfg.flipToBackLabel) el.flipLabel.textContent = reviewCfg.flipToBackLabel;
@@ -153,16 +159,10 @@
       s.className = "char";
       s.textContent = ch === " " ? "\u00A0" : ch;
       s.style.setProperty("--i", String(i));
-      s.style.setProperty("--p", n > 1 ? ((i / (n - 1)) * 100).toFixed(2) + "%" : "50%");
       row.appendChild(s);
     });
 
-    const shine = document.createElement("span");
-    shine.className = "title__shine";
-    shine.setAttribute("aria-hidden", "true");
-    shine.textContent = text;
-
-    t.append(row, shine);
+    t.append(row);
   }
 
   function fitTitle() {
@@ -177,7 +177,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     Parallax: các lớp nền trôi nhẹ theo con trỏ
+     Parallax: trôi rất khẽ theo con trỏ chuột
      ---------------------------------------------------------------------- */
   const Parallax = (() => {
     const layers = Array.from(document.querySelectorAll("[data-depth]")).map((node) => ({
@@ -202,10 +202,10 @@
 
     function step(dt, t) {
       if (!pointerActive) {
-        target.x = Math.sin(t * 0.21) * 0.35;
-        target.y = Math.cos(t * 0.17) * 0.3;
+        target.x = Math.sin(t * 0.18) * 0.25;
+        target.y = Math.cos(t * 0.14) * 0.2;
       }
-      const k = 1 - Math.exp(-2.6 * dt);
+      const k = 1 - Math.exp(-2.4 * dt);
       cur.x += (target.x - cur.x) * k;
       cur.y += (target.y - cur.y) * k;
       for (const l of layers) {
@@ -217,67 +217,30 @@
   })();
 
   /* ------------------------------------------------------------------------
-     Bầu trời: hạt sáng lấp lánh + cánh hoa pastel
+     Không gian hạt bụi nắng tinh tế & pháo giấy màu đồng cổ / gỗ hồng
      ---------------------------------------------------------------------- */
   const Sky = (() => {
     const cv = $("#sky");
     const ctx = cv.getContext("2d");
     let W = 0, H = 0, DPR = 1;
-    let stars = [];
+    let motes = [];
     let bits = [];
 
-    const STAR_RGB = ["255,255,255", "255,255,255", "255,240,245", "255,228,204", "236,140,170"];
-    const BIT_COLORS = ["#f4b6c8", "#ee9fb7", "#e3829f", "#fde3ea", "#ffffff", "#f1d2b8", "#d9708f", "#fbcfdc"];
-    const GRAVITY = 380;
+    const MOTE_RGB = ["158,120,64", "125,56,63", "180,152,110"];
+    const BIT_COLORS = ["#c8a878", "#b38b52", "#8e464d", "#d8be98", "#a86b68", "#e5d7be"];
+    const GRAVITY = 360;
 
-    function makeSprite(rgb, kind) {
-      const s = 64;
-      const c = document.createElement("canvas");
-      c.width = c.height = s;
-      const g = c.getContext("2d");
-      if (kind === "glow") {
-        const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-        gr.addColorStop(0, `rgba(${rgb},1)`);
-        gr.addColorStop(0.16, `rgba(${rgb},.8)`);
-        gr.addColorStop(0.42, `rgba(${rgb},.18)`);
-        gr.addColorStop(1, `rgba(${rgb},0)`);
-        g.fillStyle = gr;
-        g.fillRect(0, 0, s, s);
-      } else {
-        const gr = g.createRadialGradient(32, 32, 0, 32, 32, 22);
-        gr.addColorStop(0, `rgba(${rgb},.6)`);
-        gr.addColorStop(1, `rgba(${rgb},0)`);
-        g.fillStyle = gr;
-        g.fillRect(0, 0, s, s);
-        g.fillStyle = `rgba(${rgb},1)`;
-        g.beginPath();
-        g.moveTo(32, 3);
-        g.quadraticCurveTo(34.5, 29.5, 61, 32);
-        g.quadraticCurveTo(34.5, 34.5, 32, 61);
-        g.quadraticCurveTo(29.5, 34.5, 3, 32);
-        g.quadraticCurveTo(29.5, 29.5, 32, 3);
-        g.fill();
-      }
-      return c;
-    }
-
-    const sprites = {};
-    STAR_RGB.forEach((rgb) => {
-      if (!sprites[rgb]) sprites[rgb] = { glow: makeSprite(rgb, "glow"), spark: makeSprite(rgb, "spark") };
-    });
-
-    function makeStar(anyY) {
+    function makeMote(anyY) {
       const z = rand(0.35, 1);
       return {
         x: Math.random() * W,
-        y: anyY ? Math.random() * H : H + rand(10, 60),
+        y: anyY ? Math.random() * H : H + rand(10, 50),
         z,
-        r: rand(0.7, 1.9) * z,
+        r: rand(0.8, 1.8) * z,
         ph: Math.random() * TAU,
-        tw: rand(0.6, 1.8),
-        vy: rand(5, 13) * z,
-        rgb: pick(STAR_RGB),
-        spark: Math.random() < 0.2,
+        tw: rand(0.4, 1.1),
+        vy: rand(3.5, 9) * z,
+        rgb: pick(MOTE_RGB),
       };
     }
 
@@ -288,8 +251,8 @@
       cv.width = Math.round(W * DPR);
       cv.height = Math.round(H * DPR);
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      const count = Math.round(Math.min(95, Math.max(34, (W * H) / 15000)));
-      stars = Array.from({ length: count }, () => makeStar(true));
+      const count = Math.round(Math.min(28, Math.max(12, (W * H) / 48000)));
+      motes = Array.from({ length: count }, () => makeMote(true));
     }
 
     function spawn(x, y, vx, vy) {
@@ -297,47 +260,47 @@
       bits.push({
         x, y, vx, vy,
         rot: Math.random() * TAU,
-        vr: rand(-3.5, 3.5),
-        w: rand(7, 13),
-        h: rand(4, 7),
+        vr: rand(-3.2, 3.2),
+        w: rand(6, 11),
+        h: rand(3.5, 6),
         c: pick(BIT_COLORS),
         flip: Math.random() * TAU,
-        fs: rand(3, 7),
+        fs: rand(2.8, 6.2),
         sway: Math.random() * TAU,
         life: 0,
-        max: rand(5.5, 8),
-        shape: shapeRoll < 0.2 ? "dot" : shapeRoll < 0.65 ? "petal" : "strip",
+        max: rand(5, 7.4),
+        shape: shapeRoll < 0.18 ? "dot" : shapeRoll < 0.55 ? "petal" : "strip",
       });
     }
 
     function cannons() {
       if (reduceMotion) return;
-      const each = W < 640 ? 26 : 40;
+      const each = W < 640 ? 20 : 32;
       for (let side = 0; side < 2; side++) {
         const dir = side === 0 ? 1 : -1;
         const x0 = side === 0 ? -8 : W + 8;
         for (let i = 0; i < each; i++) {
-          const h = H * rand(0.42, 0.85);
+          const h = H * rand(0.4, 0.82);
           const vy = -Math.sqrt(2 * GRAVITY * h);
-          const vx = dir * Math.abs(vy) * rand(0.22, 0.75) * Math.min(1.2, W / 900 + 0.35);
+          const vx = dir * Math.abs(vy) * rand(0.22, 0.72) * Math.min(1.15, W / 900 + 0.35);
           spawn(x0, H * rand(0.88, 1.02), vx, vy);
         }
       }
     }
 
-    function burst(x, y, n = 40) {
+    function burst(x, y, n = 28) {
       if (reduceMotion) return;
       for (let i = 0; i < n; i++) {
-        const a = -Math.PI / 2 + rand(-1.35, 1.35);
-        const sp = rand(210, 520);
+        const a = -Math.PI / 2 + rand(-1.3, 1.3);
+        const sp = rand(190, 460);
         spawn(x, y, Math.cos(a) * sp, Math.sin(a) * sp);
       }
     }
 
-    function rain(n = 36) {
+    function rain(n = 26) {
       if (reduceMotion) return;
       for (let i = 0; i < n; i++) {
-        spawn(Math.random() * W, -20 - Math.random() * H * 0.5, rand(-20, 20), rand(30, 80));
+        spawn(Math.random() * W, -20 - Math.random() * H * 0.45, rand(-16, 16), rand(28, 70));
       }
     }
 
@@ -345,27 +308,21 @@
       ctx.clearRect(0, 0, W, H);
       const px = Parallax.cur.x, py = Parallax.cur.y;
 
-      for (const s of stars) {
+      for (const s of motes) {
         if (dt) {
           s.y -= s.vy * dt;
-          s.x += Math.sin(t * 0.3 + s.ph) * 0.08;
-          if (s.y < -30) Object.assign(s, makeStar(false));
+          s.x += Math.sin(t * 0.25 + s.ph) * 0.06;
+          if (s.y < -20) Object.assign(s, makeMote(false));
         }
         const tw = 0.5 + 0.5 * Math.sin(t * s.tw + s.ph);
-        const alpha = (0.25 + 0.75 * tw) * (0.45 + 0.55 * s.z);
-        const x = s.x + px * s.z * 22;
-        const y = s.y + py * s.z * 16;
-        const spr = sprites[s.rgb];
-        ctx.globalAlpha = alpha;
-        if (s.spark) {
-          const size = s.r * 11 * (0.7 + 0.3 * tw);
-          ctx.drawImage(spr.spark, x - size / 2, y - size / 2, size, size);
-        } else {
-          const size = s.r * 9;
-          ctx.drawImage(spr.glow, x - size / 2, y - size / 2, size, size);
-        }
+        const alpha = (0.08 + 0.16 * tw) * s.z;
+        const x = s.x + px * s.z * 14;
+        const y = s.y + py * s.z * 10;
+        ctx.fillStyle = `rgba(${s.rgb},${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(x, y, s.r, 0, TAU);
+        ctx.fill();
       }
-      ctx.globalAlpha = 1;
 
       if (bits.length) {
         const drag = Math.exp(-1.25 * dt);
@@ -373,27 +330,27 @@
           b.life += dt;
           b.vx *= drag;
           b.vy += GRAVITY * dt;
-          const terminal = 55 + b.w * 3.2;
+          const terminal = 52 + b.w * 3;
           if (b.vy > terminal) b.vy += (terminal - b.vy) * Math.min(1, 4 * dt);
-          b.x += b.vx * dt + Math.sin(b.sway + b.life * 2.2) * 26 * dt;
+          b.x += b.vx * dt + Math.sin(b.sway + b.life * 2.1) * 22 * dt;
           b.y += b.vy * dt;
           b.rot += b.vr * dt;
           b.flip += b.fs * dt;
           if (b.y > H + 40 || b.life > b.max) return false;
 
           ctx.save();
-          ctx.globalAlpha = Math.min(1, (b.max - b.life) / 0.9) * 0.95;
+          ctx.globalAlpha = Math.min(1, (b.max - b.life) / 0.9) * 0.88;
           ctx.translate(b.x, b.y);
           ctx.rotate(b.rot);
           ctx.fillStyle = b.c;
           if (b.shape === "dot") {
             ctx.beginPath();
-            ctx.arc(0, 0, b.h * 0.55, 0, TAU);
+            ctx.arc(0, 0, b.h * 0.5, 0, TAU);
             ctx.fill();
           } else {
             ctx.scale(1, Math.cos(b.flip));
             ctx.beginPath();
-            if (b.shape === "petal") ctx.ellipse(0, 0, b.w * 0.55, b.h * 0.6, 0, 0, TAU);
+            if (b.shape === "petal") ctx.ellipse(0, 0, b.w * 0.52, b.h * 0.55, 0, 0, TAU);
             else ctx.rect(-b.w / 2, -b.h * 0.28, b.w, b.h * 0.56);
             ctx.fill();
           }
@@ -576,8 +533,8 @@
           pg.drawImage(full, 0, 0, full.width, full.height, pad - gx, pad - gy, rectW, rectH);
 
           tracePiece(pg, pad, pad, cellW, cellH, signs, depth);
-          pg.lineWidth = 1.15;
-          pg.strokeStyle = "rgba(255, 250, 246, 0.52)";
+          pg.lineWidth = 1.1;
+          pg.strokeStyle = "rgba(250, 246, 237, 0.55)";
           pg.stroke();
           pg.restore();
 
@@ -586,7 +543,7 @@
           pg.clip();
           tracePiece(pg, pad, pad, cellW, cellH, signs, depth);
           pg.lineWidth = 0.65;
-          pg.strokeStyle = "rgba(110, 48, 70, 0.22)";
+          pg.strokeStyle = "rgba(62, 46, 30, 0.28)";
           pg.stroke();
           pg.restore();
 
@@ -612,15 +569,15 @@
     function addSparkles(x, y, count) {
       for (let i = 0; i < count; i++) {
         const a = Math.random() * TAU;
-        const sp = rand(18, 65);
+        const sp = rand(14, 52);
         sparkles.push({
           x, y,
           vx: Math.cos(a) * sp,
-          vy: Math.sin(a) * sp - 12,
-          r: rand(2.5, 6),
+          vy: Math.sin(a) * sp - 10,
+          r: rand(1.6, 3.6),
           life: 0,
-          max: rand(0.45, 0.85),
-          color: Math.random() < 0.55 ? "#ffffff" : "#f3c7a2",
+          max: rand(0.4, 0.75),
+          color: Math.random() < 0.5 ? "#d8bc8e" : "#9e7840",
         });
       }
     }
@@ -658,7 +615,7 @@
       }
       cachedRect = rect;
 
-      const cardRadius = clamp(rect.width * 0.024, 10, 16);
+      const cardRadius = 4;
       const { sprites } = buildSprites(img, rect.width, rect.height, cardRadius);
 
       const cx = rect.left + rect.width / 2;
@@ -729,21 +686,6 @@
       ctx.clearRect(0, 0, W, H);
     }
 
-    function drawSparkleStar(g, x, y, r, alpha, color) {
-      g.save();
-      g.globalAlpha = alpha;
-      g.fillStyle = color;
-      g.translate(x, y);
-      g.beginPath();
-      g.moveTo(0, -r);
-      g.quadraticCurveTo(r * 0.16, -r * 0.16, r, 0);
-      g.quadraticCurveTo(r * 0.16, r * 0.16, 0, r);
-      g.quadraticCurveTo(-r * 0.16, r * 0.16, -r, 0);
-      g.quadraticCurveTo(-r * 0.16, -r * 0.16, 0, -r);
-      g.fill();
-      g.restore();
-    }
-
     function step(dt, now) {
       if (!active || !cachedRect) return;
 
@@ -761,21 +703,21 @@
       const ry = cachedRect.top;
       const rw = cachedRect.width;
       const rh = cachedRect.height;
-      const cardRadius = clamp(rw * 0.024, 10, 16);
+      const cardRadius = 4;
 
       elapsed = Math.max(0, (now - startAt) / 1000);
       ctx.clearRect(0, 0, W, H);
 
       const guideAlpha = finishing
-        ? Math.max(0, 1 - finishElapsed / 0.35) * 0.45
-        : Math.min(1, elapsed / 0.4) * 0.45;
+        ? Math.max(0, 1 - finishElapsed / 0.35) * 0.5
+        : Math.min(1, elapsed / 0.4) * 0.5;
       if (guideAlpha > 0.01) {
         ctx.save();
         roundRectPath(ctx, rx, ry, rw, rh, cardRadius);
-        ctx.fillStyle = `rgba(255, 250, 246, ${(guideAlpha * 0.55).toFixed(3)})`;
+        ctx.fillStyle = `rgba(250, 246, 237, ${(guideAlpha * 0.6).toFixed(3)})`;
         ctx.fill();
         ctx.lineWidth = 1;
-        ctx.strokeStyle = `rgba(194, 90, 123, ${(guideAlpha * 0.65).toFixed(3)})`;
+        ctx.strokeStyle = `rgba(158, 120, 64, ${(guideAlpha * 0.65).toFixed(3)})`;
         ctx.stroke();
         ctx.restore();
       }
@@ -793,8 +735,8 @@
             const tx = rx + p.sp.localX + p.sp.cellW / 2;
             const ty = ry + p.sp.localY + p.sp.cellH / 2;
             S.pieceSnap(lockedCount / pieces.length);
-            if (Math.random() < 0.42 || lockedCount === pieces.length) {
-              addSparkles(tx, ty, lockedCount === pieces.length ? 10 : 2);
+            if (Math.random() < 0.35 || lockedCount === pieces.length) {
+              addSparkles(tx, ty, lockedCount === pieces.length ? 8 : 2);
             }
           }
           const sp = p.sp;
@@ -836,7 +778,7 @@
         finishAt = now;
         finishElapsed = 0;
         S.puzzleComplete();
-        Sky.burst(rx + rw / 2, ry + rh * 0.45, W < 640 ? 22 : 34);
+        Sky.burst(rx + rw / 2, ry + rh * 0.45, W < 640 ? 18 : 28);
       }
 
       if (finishing && fullCanvas) {
@@ -853,10 +795,10 @@
           ctx.clip();
           const sweepX = rx - rw * 0.4 + (rw * 1.8) * easeOutCubic(sheenT);
           const grad = ctx.createLinearGradient(sweepX - rw * 0.25, ry, sweepX + rw * 0.25, ry + rh);
-          grad.addColorStop(0, "rgba(255, 255, 255, 0)");
-          grad.addColorStop(0.48, "rgba(255, 250, 244, 0.58)");
-          grad.addColorStop(0.55, "rgba(247, 195, 210, 0.28)");
-          grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+          grad.addColorStop(0, "rgba(250, 246, 237, 0)");
+          grad.addColorStop(0.48, "rgba(250, 246, 237, 0.52)");
+          grad.addColorStop(0.56, "rgba(216, 188, 142, 0.24)");
+          grad.addColorStop(1, "rgba(250, 246, 237, 0)");
           ctx.fillStyle = grad;
           ctx.fillRect(rx, ry, rw, rh);
         }
@@ -886,7 +828,13 @@
           s.vy *= Math.exp(-3 * dt);
           const p = s.life / s.max;
           const a = Math.sin(p * Math.PI);
-          drawSparkleStar(ctx, s.x, s.y, s.r * (0.6 + 0.5 * a), a * 0.95, s.color);
+          ctx.save();
+          ctx.globalAlpha = a * 0.85;
+          ctx.fillStyle = s.color;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r * (0.5 + 0.5 * a), 0, TAU);
+          ctx.fill();
+          ctx.restore();
           return true;
         });
       }
@@ -906,7 +854,7 @@
       hoverTilt: 12,
       tiltRate: 7,
       goalRate: 6.5,
-      floatAmp: 0.011,
+      floatAmp: 0.01,
       tapMs: 260,
       tapSlop: 8,
     };
@@ -932,8 +880,8 @@
       const vh = (vv && vv.height) || innerHeight;
       const landscapeShort = vh < 560 && vw > vh;
       const padX = vw < 640 ? 40 : 64;
-      const reserveY = landscapeShort ? 132 : (vw < 640 ? 245 : 280);
-      const maxW = vw < 640 ? 480 : 610;
+      const reserveY = landscapeShort ? 136 : (vw < 640 ? 255 : 290);
+      const maxW = vw < 640 ? 480 : 600;
       const availW = Math.max(220, Math.min(vw - padX, maxW));
       const availH = Math.max(150, vh - reserveY);
       const w = clamp(Math.min(availW, availH * st.ratio), 220, maxW);
@@ -1009,7 +957,6 @@
 
       el.pcScene.addEventListener("pointerdown", (e) => {
         if (!st.ready) return;
-        // Không bắt drag/flip nếu người dùng bấm vào nút "Tiếp tục" ẩn sau lưng thẻ
         if (e.target.closest("#btn-to-birthday")) return;
         if (e.pointerType === "mouse" && e.button !== 0) return;
         if (drag) return;
@@ -1084,6 +1031,7 @@
       el.pcScene.addEventListener("contextmenu", (e) => e.preventDefault());
 
       el.pcCard.addEventListener("keydown", (e) => {
+        if (e.target.closest("#btn-to-birthday")) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           flip();
@@ -1108,7 +1056,7 @@
         const k = 1 - Math.exp(-CFG.goalRate * dt);
         st.yaw += (st.goal.yaw - st.yaw) * k;
         st.pitch += (st.goal.pitch - st.pitch) * k;
-        if (Math.abs(st.goal.yaw - st.yaw) < 0.05 && Math.abs(st.goal.pitch - statePitch()) < 0.05) {
+        if (Math.abs(st.goal.yaw - st.yaw) < 0.05 && Math.abs(st.goal.pitch - st.pitch) < 0.05) {
           st.yaw = ((st.goal.yaw % 360) + 360) % 360;
           st.pitch = ((st.goal.pitch % 360) + 360) % 360;
           st.goal = null;
@@ -1135,9 +1083,9 @@
       st.idle += (idleTarget - st.idle) * k;
 
       const amp = reduceMotion ? 0 : st.idle;
-      const fy = Math.sin(t * 1.15) * CFG.floatAmp * st.w * amp;
-      const frx = Math.sin(t * 0.85) * 1.5 * amp;
-      const fry = Math.cos(t * 0.7) * 2.1 * amp;
+      const fy = Math.sin(t * 1.1) * CFG.floatAmp * st.w * amp;
+      const frx = Math.sin(t * 0.8) * 1.3 * amp;
+      const fry = Math.cos(t * 0.65) * 1.8 * amp;
       const rx = st.pitch + st.tx + frx;
       const ry = st.yaw + st.ty + fry;
 
@@ -1155,25 +1103,21 @@
       cs.setProperty("--mx", (50 + nx * 50).toFixed(1) + "%");
       cs.setProperty("--my", (50 + ny * 50).toFixed(1) + "%");
       cs.setProperty("--sx", (50 - nx * 30).toFixed(1) + "%");
-      cs.setProperty("--glare", (facing * (0.28 + 0.72 * mag)).toFixed(3));
+      cs.setProperty("--glare", (facing * (0.24 + 0.68 * mag)).toFixed(3));
 
       const squash = 0.35 + 0.65 * Math.max(0, cosY);
       el.cardShadow.style.transform = `translate(calc(-50% + ${(-nx * st.w * 0.08).toFixed(1)}px), 0) scaleX(${squash.toFixed(3)})`;
-      el.cardAura.style.transform = `translate(calc(-50% + ${(nx * 18).toFixed(1)}px), calc(-50% + ${(-ny * 18).toFixed(1)}px))`;
+      el.cardAura.style.transform = `translate(calc(-50% + ${(nx * 16).toFixed(1)}px), calc(-50% + ${(-ny * 16).toFixed(1)}px))`;
 
       const frontNormalZ = Math.cos(rx * RAD) * Math.cos(ry * RAD);
       syncFlipLabel(frontNormalZ < -0.12);
-    }
-
-    function statePitch() {
-      return st.pitch;
     }
 
     return { fit, initInput, resetImmediate, setReady, flip, resetView, step };
   })();
 
   /* ------------------------------------------------------------------------
-     Màn 4: Chúc mừng sinh nhật — Vẽ chiếc bánh kem & gõ lời chúc đồng thời
+     Màn 4: Chúc mừng sinh nhật — Bản khắc bánh kem & gõ lời chúc đồng thời
      ---------------------------------------------------------------------- */
   const BirthdayStage = (() => {
     let timers = [];
@@ -1265,7 +1209,6 @@
         return;
       }
 
-      // Khởi động hiệu ứng vẽ chiếc bánh kem + nốt chuông pha lê đồng bộ nét vẽ
       void el.cakeArt.offsetWidth;
       el.cakeArt.classList.add("is-drawing");
 
@@ -1276,10 +1219,9 @@
         if (myRun !== runId) return;
         S.candleLight();
         const r = el.cakeArt.getBoundingClientRect();
-        if (r.width > 0) Sky.burst(r.left + r.width / 2, r.top + r.height * 0.22, innerWidth < 640 ? 14 : 22);
+        if (r.width > 0) Sky.burst(r.left + r.width / 2, r.top + r.height * 0.22, innerWidth < 640 ? 12 : 18);
       }, 1980);
 
-      // Đồng thời bắt đầu hiệu ứng gõ lời chúc
       schedule(async () => {
         if (myRun !== runId) return;
         const countAfter0 = await typeLine(slot0, baseSpeed, 0, myRun);
@@ -1330,12 +1272,19 @@
      Chuyển màn mượt mà giữa 4 panel: Main -> Gift -> Review -> Birthday
      ---------------------------------------------------------------------- */
   const PANEL_ORDER = [el.main, el.gift, el.review, el.birthday];
+  const ROMAN_STEPS = ["I / IV", "II / IV", "III / IV", "IV / IV"];
   let busy = false;
   let giftSketchTimers = [];
 
   function clearGiftTimers() {
     giftSketchTimers.forEach((id) => clearTimeout(id));
     giftSketchTimers = [];
+  }
+
+  function updateFolioStep(panel) {
+    if (!el.folioStep) return;
+    const idx = PANEL_ORDER.indexOf(panel);
+    if (idx >= 0) el.folioStep.textContent = ROMAN_STEPS[idx];
   }
 
   function show(next, onEnter) {
@@ -1363,10 +1312,11 @@
       next.inert = false;
       next.removeAttribute("aria-hidden");
       next.classList.add("is-active");
+      updateFolioStep(next);
 
       if (next === el.main) requestAnimationFrame(fitTitle);
       if (next === el.gift && !reduceMotion) {
-        [180, 420, 680, 1180].forEach((ms, i) => {
+        [160, 380, 620, 920].forEach((ms, i) => {
           giftSketchTimers.push(setTimeout(() => S.sketch(i * 2), ms));
         });
       }
@@ -1384,7 +1334,7 @@
       window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
       busy = false;
       if (onEnter) onEnter();
-    }, reduceMotion ? 0 : 560);
+    }, reduceMotion ? 0 : 440);
   }
 
   function launchReviewSequence() {
@@ -1397,7 +1347,7 @@
         GalleryCard.resetImmediate();
         GalleryCard.setReady(true);
       });
-    }, reduceMotion ? 0 : 280);
+    }, reduceMotion ? 0 : 240);
   }
 
   function ripple(btn, e) {
@@ -1409,10 +1359,9 @@
     s.style.left = x + "px";
     s.style.top = y + "px";
     btn.appendChild(s);
-    setTimeout(() => s.remove(), 800);
+    setTimeout(() => s.remove(), 700);
   }
 
-  /* ----- Gắn hiệu ứng hover âm thanh nhẹ nhàng trên máy tính ----- */
   if (finePointer) {
     document.querySelectorAll(".cta, .pill-btn, .back, .sound-toggle").forEach((b) => {
       b.addEventListener("pointerenter", (e) => {
@@ -1425,43 +1374,43 @@
     el.btnSound.addEventListener("click", () => S.toggle());
   }
 
-  // Màn 1 -> Màn 2 ("Bạn thật tuyệt vời!")
+  // Màn 1 -> Màn 2
   el.cont.addEventListener("click", (e) => {
     if (busy) return;
     S.click();
     ripple(el.cont, e);
     const r = el.cont.getBoundingClientRect();
-    Sky.burst(r.left + r.width / 2, r.top + r.height / 2, innerWidth < 640 ? 28 : 42);
-    navigator.vibrate && navigator.vibrate(12);
-    setTimeout(() => show(el.gift), reduceMotion ? 0 : 220);
+    Sky.burst(r.left + r.width / 2, r.top + r.height / 2, innerWidth < 640 ? 20 : 30);
+    navigator.vibrate && navigator.vibrate(10);
+    setTimeout(() => show(el.gift), reduceMotion ? 0 : 180);
   });
 
-  // Màn 2 -> Màn 3 ("Cùng xem lại nhé")
+  // Màn 2 -> Màn 3
   el.toReview.addEventListener("click", (e) => {
     if (busy) return;
     S.click();
     ripple(el.toReview, e);
     const r = el.toReview.getBoundingClientRect();
-    Sky.burst(r.left + r.width / 2, r.top + r.height / 2, innerWidth < 640 ? 24 : 36);
-    navigator.vibrate && navigator.vibrate(12);
+    Sky.burst(r.left + r.width / 2, r.top + r.height / 2, innerWidth < 640 ? 18 : 28);
+    navigator.vibrate && navigator.vibrate(10);
 
     const url = ((C.gift && C.gift.continueUrl) || "").trim();
     if (url) {
-      setTimeout(() => document.body.classList.add("is-leaving-page"), 300);
-      setTimeout(() => { location.href = url; }, reduceMotion ? 0 : 1000);
+      setTimeout(() => document.body.classList.add("is-leaving-page"), 240);
+      setTimeout(() => { location.href = url; }, reduceMotion ? 0 : 880);
       return;
     }
-    setTimeout(() => show(el.review, launchReviewSequence), reduceMotion ? 0 : 220);
+    setTimeout(() => show(el.review, launchReviewSequence), reduceMotion ? 0 : 180);
   });
 
   // Màn 2 -> về Màn 1
   el.back.addEventListener("click", () => {
     S.click();
     show(el.main);
-    setTimeout(() => Sky.rain(innerWidth < 640 ? 22 : 34), 1300);
+    setTimeout(() => Sky.rain(innerWidth < 640 ? 16 : 24), 1000);
   });
 
-  // Màn 3: Lật thẻ, Ghép lại, Quay lại, và Tiếp tục -> Màn 4 ("Chúc mừng sinh nhật")
+  // Màn 3: Lật thẻ, Ghép lại, Quay lại, và Tiếp tục -> Màn 4
   el.btnFlip.addEventListener("click", () => GalleryCard.flip());
   el.btnReplayPuzzle.addEventListener("click", () => {
     if (busy) return;
@@ -1482,9 +1431,9 @@
     S.click();
     ripple(el.btnToBirthday, e);
     const r = el.btnToBirthday.getBoundingClientRect();
-    Sky.burst(r.left + r.width / 2, r.top + r.height / 2, innerWidth < 640 ? 24 : 36);
-    navigator.vibrate && navigator.vibrate(12);
-    setTimeout(() => show(el.birthday, () => BirthdayStage.start()), reduceMotion ? 0 : 220);
+    Sky.burst(r.left + r.width / 2, r.top + r.height / 2, innerWidth < 640 ? 18 : 28);
+    navigator.vibrate && navigator.vibrate(10);
+    setTimeout(() => show(el.birthday, () => BirthdayStage.start()), reduceMotion ? 0 : 180);
   });
 
   // Màn 4: Xem lại bánh kem & gõ lời chúc, Quay lại Màn 3, Về Màn 1
@@ -1504,7 +1453,7 @@
   el.btnRestartAll.addEventListener("click", () => {
     S.click();
     show(el.main, () => {
-      setTimeout(Sky.cannons, 500);
+      setTimeout(Sky.cannons, 420);
     });
   });
 
@@ -1512,6 +1461,7 @@
      Khởi động
      ---------------------------------------------------------------------- */
   applyContent();
+  updateFolioStep(el.main);
   fitTitle();
   GalleryCard.initInput();
   GalleryCard.fit();
@@ -1522,6 +1472,8 @@
 
   let resizeTimer = 0;
   const onResize = () => {
+    fitTitle();
+    GalleryCard.fit();
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       Sky.resize();
@@ -1529,7 +1481,7 @@
       fitTitle();
       GalleryCard.fit();
       if (reduceMotion) Sky.draw(0, 0);
-    }, 120);
+    }, 100);
   };
   addEventListener("resize", onResize);
   if (window.visualViewport) window.visualViewport.addEventListener("resize", onResize);
@@ -1542,6 +1494,6 @@
       if (document.hidden) cancelAnimationFrame(raf);
       else startLoop();
     });
-    setTimeout(Sky.cannons, 1500);
+    setTimeout(Sky.cannons, 1200);
   }
 })();
