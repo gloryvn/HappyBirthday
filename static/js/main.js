@@ -43,6 +43,7 @@ async function intro() {
 
 $('#openBtn').onclick = async () => {
   Sound.init(); Sound.giftOpen && Sound.giftOpen(); $('#openBtn').classList.remove('show');
+  Gallery.preloadAll && Gallery.preloadAll({ urgent: true });
   const g = $('#gift'), r = g.getBoundingClientRect(); g.classList.add('open');
   FX.burst(r.left + r.width / 2, r.top + 40, 28, 's', 5.5);
   FX.burst(r.left + r.width / 2, r.top + 40, 12, 'h', 4.5);
@@ -87,3 +88,4 @@ $('#replay').onclick = () => {
 
 $('#snd').onclick = () => Sound.toggle();
 setup(); intro();
+setTimeout(() => Gallery.preloadAll && Gallery.preloadAll(), 450);

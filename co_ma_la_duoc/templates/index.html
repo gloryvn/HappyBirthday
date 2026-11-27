@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="{{ puzzle_image }}" fetchpriority="high">
   <link rel="stylesheet" href="{{ url_for('co_ma_la_duoc.static', filename='css/style.css', v='20261127') }}">
 </head>
 <body data-puzzle-image="{{ puzzle_image }}">
@@ -132,7 +133,7 @@
             <i class="pc-edge pc-e-r" aria-hidden="true"></i>
 
             <div class="pc-face pc-front">
-              <img id="pc-front-img" src="{{ puzzle_image }}" alt="Bức ảnh kỷ niệm ghép từ 80 mảnh puzzle" draggable="false" decoding="async">
+              <img id="pc-front-img" src="{{ puzzle_image }}" alt="Bức ảnh kỷ niệm ghép từ 80 mảnh puzzle" draggable="false" decoding="async" fetchpriority="high">
               <span class="pc-front-rim" aria-hidden="true"></span>
               <span class="pc-fx pc-glare" aria-hidden="true"></span>
               <span class="pc-fx pc-shine" aria-hidden="true"></span>
@@ -298,6 +299,6 @@
 
   <script src="{{ url_for('co_ma_la_duoc.static', filename='js/config.js', v='20261127') }}"></script>
   <script src="{{ url_for('co_ma_la_duoc.static', filename='js/sound.js', v='20261127') }}"></script>
-  <script src="{{ url_for('co_ma_la_duoc.static', filename='js/main.js', v='20261127') }}"></script>
+  <script src="{{ url_for('co_ma_la_duoc.static', filename='js/main.js', v='20261127b') }}"></script>
 </body>
 </html>

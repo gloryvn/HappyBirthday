@@ -104,13 +104,105 @@
   setCornerSkip(null);
   setCornerReplay(null);
 
-  // Giải mã sẵn ảnh bìa trước & sau
-  [ASSETS.coverFront, ASSETS.coverBack].forEach((src) => {
-    if (!src) return;
+  /* ========================================================================
+     Tải & giải mã âm thầm toàn bộ ảnh các chương kế tiếp (tránh chớp trống khi mở cảnh)
+     ======================================================================== */
+  const decodedImages = new Map(); // url -> { img, promise, ready }
+
+  function warmImageUrl(url, { urgent = false } = {}) {
+    if (!url) return Promise.resolve(null);
+    const existing = decodedImages.get(url);
+    if (existing) {
+      if (urgent && existing.img && "fetchPriority" in existing.img && !existing.ready) {
+        try { existing.img.fetchPriority = "high"; } catch (_) {}
+      }
+      return existing.promise;
+    }
+
     const im = new Image();
-    im.src = src;
-    if (typeof im.decode === "function") im.decode().catch(() => {});
-  });
+    im.decoding = "async";
+    if ("fetchPriority" in im) {
+      try { im.fetchPriority = urgent ? "high" : "low"; } catch (_) {}
+    }
+
+    const entry = { img: im, ready: false, promise: null };
+    entry.promise = new Promise((resolve) => {
+      const finish = () => {
+        if (im.naturalWidth > 0 && typeof im.decode === "function") {
+          im.decode().catch(() => {}).finally(() => {
+            entry.ready = true;
+            resolve(im);
+          });
+        } else {
+          entry.ready = true;
+          resolve(im);
+        }
+      };
+      im.addEventListener("load", finish, { once: true });
+      im.addEventListener("error", () => {
+        entry.ready = true;
+        resolve(null);
+      }, { once: true });
+      im.src = url;
+      if (im.complete) finish();
+    });
+
+    decodedImages.set(url, entry);
+    return entry.promise;
+  }
+
+  function chapterImageUrls(chapterId) {
+    if (chapterId === 2) return Array.isArray(ASSETS.memories) ? ASSETS.memories.filter(Boolean) : [];
+    if (chapterId === 3) return [ASSETS.jakeFront, ASSETS.jakeBack].filter(Boolean);
+    if (chapterId === 4) return [ASSETS.puzzle].filter(Boolean);
+    return [];
+  }
+
+  function preloadChapterAssets(chapterId, { urgent = false } = {}) {
+    const urls = chapterImageUrls(chapterId);
+    if (!urls.length) return Promise.resolve([]);
+    return Promise.all(urls.map((u) => warmImageUrl(u, { urgent })));
+  }
+
+  function waitChapterAssets(chapterId, timeoutMs = 2200) {
+    const p = preloadChapterAssets(chapterId, { urgent: true });
+    return Promise.race([p, new Promise((r) => setTimeout(r, timeoutMs))]);
+  }
+
+  function preloadForSpread(idx) {
+    // Luôn nạp sẵn chương hiện tại (nếu có cảnh) và chương kế tiếp để mở cảnh tức thì
+    if (idx <= 3) {
+      preloadChapterAssets(2, { urgent: idx >= 2 });
+    } else if (idx <= 6) {
+      preloadChapterAssets(2, { urgent: true });
+      preloadChapterAssets(3, { urgent: idx >= 5 });
+    } else if (idx === 7) {
+      preloadChapterAssets(3, { urgent: true });
+      preloadChapterAssets(4, { urgent: true });
+    } else if (idx >= 8) {
+      preloadChapterAssets(4, { urgent: true });
+    }
+  }
+
+  // Giải mã ngay 2 ảnh bìa, sau đó nạp âm thầm lần lượt ảnh Chương 2 -> 3 -> 4 (2 ảnh/lượt để không nghẽn nhạc nền)
+  Promise.all([ASSETS.coverFront, ASSETS.coverBack].filter(Boolean).map((u) => warmImageUrl(u, { urgent: true })))
+    .finally(() => {
+      const queue = [
+        ...chapterImageUrls(2),
+        ...chapterImageUrls(3),
+        ...chapterImageUrls(4),
+      ];
+      let cursor = 0;
+      const runWorker = () => {
+        if (cursor >= queue.length) return;
+        const url = queue[cursor++];
+        warmImageUrl(url, { urgent: false }).finally(runWorker);
+      };
+      setTimeout(() => {
+        runWorker();
+        runWorker();
+      }, 650);
+    });
 
   /* ========================================================================
      Tiện ích thời gian & kích thước
@@ -401,6 +493,8 @@
     const def = currentSpreadDef();
     const locked = isCurrentSpreadLocked();
     const canDrag = !isBusy && (!gateState.active || gateState.peeking);
+
+    preloadForSpread(spreadIdx);
 
     el.viewport.classList.toggle("is-draggable", canDrag);
     el.hud.classList.add("is-visible");
@@ -1356,7 +1450,11 @@
       SFX.unlockSmoke();
     }
 
-    await dissolveBookInSmoke();
+    // Nạp chắc chắn ảnh cảnh chương hiện tại trong lúc khói tan + nạp sớm chương kế tiếp
+    const readyPromise = ch && ch.scene ? waitChapterAssets(ch.id, 2200) : Promise.resolve();
+    if (ch && ch.id) preloadChapterAssets(ch.id + 1, { urgent: false });
+
+    await Promise.all([dissolveBookInSmoke(), readyPromise]);
     clearActiveSolution();
     if (gen !== runGen) return;
 
@@ -1431,8 +1529,9 @@
 
     const gen = runGen;
     isBusy = true;
+    const readyPromise = waitChapterAssets(ch.id, 1800);
     el.viewport.classList.add("is-dissolved");
-    await sleep(480);
+    await Promise.all([sleep(480), readyPromise]);
     if (gen !== runGen) return;
     el.viewport.classList.add("is-behind");
 

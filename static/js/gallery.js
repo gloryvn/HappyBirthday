@@ -57,6 +57,9 @@ const Gallery = (() => {
     st.hintOn = false;
   }
 
+  const preloadedPool = new Map();
+  let preloadStarted = false;
+
   const optimized = (src, width) =>
     src && src.startsWith(IMG_PREFIX) ? 'img/' + src.slice(IMG_PREFIX.length) + '?w=' + width : src;
   const srcSetFor = src =>
@@ -88,6 +91,90 @@ const Gallery = (() => {
     }
   }
 
+  /* Tải & giải mã âm thầm đúng phiên bản ảnh (srcset + sizes) trước khi người dùng thấy */
+  function warmPhoto(src, width, sizes, { urgent = false, photoObj = null } = {}) {
+    if (!src) return Promise.resolve(null);
+    const key = src + '|' + width + '|' + sizes;
+    const existing = preloadedPool.get(key);
+    if (existing) {
+      if (urgent && existing.img && 'fetchPriority' in existing.img && !existing.ready) {
+        try { existing.img.fetchPriority = 'high'; } catch (_) {}
+      }
+      return existing.promise;
+    }
+
+    const im = new Image();
+    im.decoding = 'async';
+    if ('fetchPriority' in im) {
+      try { im.fetchPriority = urgent ? 'high' : 'low'; } catch (_) {}
+    }
+
+    const entry = { img: im, ready: false, promise: null };
+    entry.promise = new Promise(resolve => {
+      const done = () => {
+        if (photoObj && im.naturalWidth && im.naturalHeight) {
+          photoObj.ratio = im.naturalWidth / im.naturalHeight;
+        }
+        if (im.naturalWidth > 0 && typeof im.decode === 'function') {
+          im.decode().catch(() => {}).finally(() => {
+            entry.ready = true;
+            resolve(im);
+          });
+        } else {
+          entry.ready = true;
+          resolve(im);
+        }
+      };
+      im.addEventListener('load', done, { once: true });
+      im.addEventListener('imgfail', () => {
+        entry.ready = true;
+        resolve(null);
+      }, { once: true });
+      setPhoto(im, src, width, sizes);
+      if (im.complete && im.naturalWidth > 0) done();
+    });
+
+    preloadedPool.set(key, entry);
+    return entry.promise;
+  }
+
+  const CARD_SIZES = '(min-width:760px) 540px, min(100vw, 500px)';
+  const LIGHTBOX_SIZES = 'min(86vw, 620px)';
+
+  function preloadLightbox(index) {
+    const photos = (typeof CONFIG !== 'undefined' && CONFIG && Array.isArray(CONFIG.photos)) ? CONFIG.photos : [];
+    const p = photos[index];
+    if (!p) return;
+    warmPhoto(p.src, 1200, LIGHTBOX_SIZES, { urgent: true, photoObj: p });
+    warmPhoto(p.back || BACK, 800, LIGHTBOX_SIZES, { urgent: false });
+  }
+
+  function preloadAll({ urgent = false } = {}) {
+    const photos = (typeof CONFIG !== 'undefined' && CONFIG && Array.isArray(CONFIG.photos)) ? CONFIG.photos : [];
+    if (!photos.length) return;
+    if (preloadStarted && !urgent) return;
+    preloadStarted = true;
+
+    const tasks = [];
+    photos.forEach(p => {
+      tasks.push(() => warmPhoto(p.src, 960, CARD_SIZES, { urgent, photoObj: p }));
+    });
+    tasks.push(() => warmPhoto(BACK, 800, LIGHTBOX_SIZES, { urgent: false }));
+    photos.forEach(p => {
+      tasks.push(() => warmPhoto(p.src, 1200, LIGHTBOX_SIZES, { urgent: false, photoObj: p }));
+      if (p.back) tasks.push(() => warmPhoto(p.back, 800, LIGHTBOX_SIZES, { urgent: false }));
+    });
+
+    let cursor = 0;
+    const workers = urgent ? 3 : 2;
+    const next = () => {
+      if (cursor >= tasks.length) return;
+      const run = tasks[cursor++];
+      run().finally(next);
+    };
+    for (let i = 0; i < workers; i++) next();
+  }
+
   function build() {
     const g = $('#gallery');
     g.innerHTML = '';
@@ -107,7 +194,7 @@ const Gallery = (() => {
 
       const im = new Image();
       im.alt = p.caption;
-      im.loading = 'lazy';
+      im.loading = 'eager';
       im.decoding = 'async';
       im.draggable = false;
       im.addEventListener('load', () => {
@@ -120,7 +207,7 @@ const Gallery = (() => {
         d.style.setProperty('--a', ['3/4', '1', '4/5', '5/6'][i % 4]);
         im.replaceWith(d);
       });
-      setPhoto(im, p.src, 960, '(min-width:760px) 540px, min(100vw, 500px)');
+      setPhoto(im, p.src, 960, CARD_SIZES);
 
       const c = document.createElement('figcaption');
       c.textContent = p.caption;
@@ -216,9 +303,13 @@ const Gallery = (() => {
     fit();
 
     front.dataset.token = String(++loadToken);
-    setPhoto(front, p.src, 1200, 'min(86vw, 620px)');
-    setPhoto(back, p.back || BACK, 800, 'min(86vw, 620px)');
+    setPhoto(front, p.src, 1200, LIGHTBOX_SIZES);
+    setPhoto(back, p.back || BACK, 800, LIGHTBOX_SIZES);
     if (front.complete && front.naturalWidth) applyRatio(front.naturalWidth / front.naturalHeight);
+    if (idx >= 0) {
+      preloadLightbox(idx + 1);
+      preloadLightbox(idx - 1);
+    }
 
     Object.assign(st, {
       yaw: 0, pitch: 0, vy: 0, vp: 0, tx: 0, ty: 0, px: 0, py: 0,
@@ -370,5 +461,5 @@ const Gallery = (() => {
     else { last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); }
   });
 
-  return { build, open, close };
+  return { build, open, close, preloadAll, preloadLightbox };
 })();

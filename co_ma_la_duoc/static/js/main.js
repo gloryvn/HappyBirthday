@@ -457,16 +457,50 @@
       }
     }
 
+    let prewarmStarted = false;
+
     function ensureImageLoaded() {
       const img = el.pcFrontImg;
       return new Promise((resolve) => {
+        const finalize = () => {
+          if (img.naturalWidth > 0 && typeof img.decode === "function") {
+            img.decode().catch(() => {}).finally(() => resolve(img));
+          } else {
+            resolve(img.naturalWidth > 0 ? img : null);
+          }
+        };
         if (img.complete && img.naturalWidth > 0) {
-          resolve(img);
+          finalize();
           return;
         }
-        const done = () => resolve(img.naturalWidth > 0 ? img : null);
-        img.addEventListener("load", done, { once: true });
-        img.addEventListener("error", done, { once: true });
+        img.addEventListener("load", finalize, { once: true });
+        img.addEventListener("error", () => resolve(null), { once: true });
+      });
+    }
+
+    // Giải mã sẵn ảnh & cắt trước 80 mảnh puzzle trong nền khi người dùng đang xem Màn 1 / Màn 2
+    function prewarm() {
+      if (prewarmStarted) return;
+      prewarmStarted = true;
+      if ("fetchPriority" in el.pcFrontImg) {
+        try { el.pcFrontImg.fetchPriority = "high"; } catch (_) {}
+      }
+      ensureImageLoaded().then((img) => {
+        if (!img || reduceMotion) return;
+        const schedule = typeof requestIdleCallback === "function"
+          ? (fn) => requestIdleCallback(fn, { timeout: 1200 })
+          : (fn) => setTimeout(fn, 280);
+        schedule(() => {
+          if (cachedSprites) return;
+          GalleryCard.fit();
+          resize();
+          const sz = typeof GalleryCard.getSize === "function" ? GalleryCard.getSize() : null;
+          const rw = (sz && sz.w) || el.pcScene.getBoundingClientRect().width;
+          const rh = (sz && sz.h) || el.pcScene.getBoundingClientRect().height;
+          if (rw > 0 && rh > 0) {
+            buildSprites(img, rw, rh, 4);
+          }
+        });
       });
     }
 
@@ -840,7 +874,7 @@
       }
     }
 
-    return { resize, start, cancel, step };
+    return { resize, start, cancel, step, prewarm };
   })();
 
   /* ------------------------------------------------------------------------
@@ -1113,7 +1147,7 @@
       syncFlipLabel(frontNormalZ < -0.12);
     }
 
-    return { fit, initInput, resetImmediate, setReady, flip, resetView, step };
+    return { fit, initInput, resetImmediate, setReady, flip, resetView, step, getSize: () => ({ w: st.w, h: st.h }) };
   })();
 
   /* ------------------------------------------------------------------------
@@ -1467,6 +1501,7 @@
   GalleryCard.fit();
   Sky.resize();
   PuzzleShow.resize();
+  PuzzleShow.prewarm();
 
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitle);
 
