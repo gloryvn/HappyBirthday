@@ -1131,6 +1131,7 @@
       if (!gateState.active) return;
       el.gateLayer.classList.add("is-visible");
       el.gateLayer.setAttribute("aria-hidden", "false");
+      SFX.slipReveal?.();
       if (!isMobile()) {
         setTimeout(() => {
           if (gateState.active && !gateState.peeking) el.gateInput.focus({ preventScroll: true });
@@ -1290,6 +1291,7 @@
     el.tcTitle.textContent = title;
     el.tcDate.textContent = date || "";
     el.titlecard.classList.add("is-visible");
+    SFX.chapterReveal?.();
     await sleep(holdMs);
     el.titlecard.classList.remove("is-visible");
     await sleep(480);
@@ -1741,10 +1743,30 @@
     });
   }
 
-  el.btnSound.addEventListener("click", () => {
-    SFX.unlock();
-    const on = SFX.toggle();
+  function syncSoundButton(st) {
+    if (!el.btnSound) return;
+    const state = st || (typeof SFX.getState === "function" ? SFX.getState() : { enabled: SFX.isEnabled() });
+    const on = Boolean(state.enabled);
+    const standby = Boolean(state.autoplayBlocked && on);
     el.btnSound.setAttribute("aria-pressed", String(on));
+    el.btnSound.classList.toggle("is-standby", standby);
+    const label = !on
+      ? "Âm thanh: Đang tắt (nhấn để bật)"
+      : standby
+        ? "Chạm bất kỳ đâu để phát nhạc nền"
+        : "Âm thanh: Đang phát (nhấn để tắt)";
+    el.btnSound.setAttribute("aria-label", label);
+    el.btnSound.title = label;
+  }
+
+  if (typeof SFX.onStateChange === "function") {
+    SFX.onStateChange(syncSoundButton);
+  }
+  syncSoundButton();
+
+  el.btnSound.addEventListener("click", () => {
+    SFX.toggle();
+    syncSoundButton();
   });
 
   if (el.hudFolioBtn) {

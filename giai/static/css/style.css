@@ -1695,6 +1695,16 @@ button, input {
 .corner-btn--sound .mute { display: none; }
 .corner-btn--sound[aria-pressed="false"] .sw { display: none; }
 .corner-btn--sound[aria-pressed="false"] .mute { display: inline; }
+.corner-btn--sound.is-standby {
+  border-color: var(--brass-line-strong);
+  color: var(--brass-300);
+  animation: soundStandbyPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes soundStandbyPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(229, 207, 166, 0); }
+  50% { box-shadow: 0 0 0 5px rgba(229, 207, 166, 0.14); }
+}
 
 /* Vùng mount các cảnh đặc biệt (Chương 2, 3, 4, 5) */
 .scene-root {

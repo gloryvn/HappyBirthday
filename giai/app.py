@@ -4,7 +4,7 @@ Nhánh độc lập, mọi thứ nằm trong thư mục này:
     templates/index.html        khung trang
     static/css/style.css        giao diện (sách 3D, khói, phim, photocard, puzzle, kết thúc)
     static/js/config.js         ★ nội dung các trang sách & cấu hình chương (sửa chữ ở đây)
-    static/js/sound.js          âm thanh WebAudio tự tổng hợp (không cần file mp3)
+    static/js/sound.js          luồng nhạc nền Media Playback (giai.mp3) + SFX WebAudio nổi rõ
     static/js/fx.js             bụi sao nền, khói, tia lửa
     static/js/scenes.js         cảnh đặc biệt: cuộn phim, photocard Jake, ghép tranh 3D, kết thúc
     static/js/main.js           quyển sách 3D & kịch bản hành trình
@@ -21,6 +21,12 @@ from flask import Blueprint, jsonify, render_template_string, request, url_for
 BRANCH_DIR = Path(__file__).resolve().parent
 TEMPLATE_FILE = BRANCH_DIR / "templates" / "index.html"
 ROOT_IMAGES = BRANCH_DIR.parent / "static" / "images"
+ROOT_AUDIO = BRANCH_DIR.parent / "static" / "audio"
+
+# ★ Nhạc nền phát tự động & lặp liên tục cho trang /giai
+BGM_FILES = (
+    ("giai.mp3", "Giải — Nhạc nền"),
+)
 
 # ★ Mốc ngày đếm sau lưng Jake trên trang /jake (06/02/2024)
 JAKE_START_DATE = date(2024, 2, 6)
@@ -89,6 +95,15 @@ def _asset_urls():
     except Exception:
         puzzle = url_for("optimized_image", filename="lego-picture.webp", w=1400)
 
+    bgm_tracks = []
+    for name, title in BGM_FILES:
+        audio_path = ROOT_AUDIO / name
+        if audio_path.is_file():
+            bgm_tracks.append({
+                "src": url_for("static", filename=f"audio/{name}", v=_mtime(audio_path)),
+                "title": title,
+            })
+
     return {
         "coverFront": static_v("cover-front.jpg"),
         "coverBack": static_v("cover-back.jpg"),
@@ -96,6 +111,7 @@ def _asset_urls():
         "jakeFront": jake_front,
         "jakeBack": jake_back,
         "puzzle": puzzle,
+        "bgmTracks": bgm_tracks,
         "verifyUrl": url_for("giai.verify"),
     }
 
