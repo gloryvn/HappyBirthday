@@ -21,6 +21,8 @@ BRANCH_DIR = Path(__file__).resolve().parent
 TEMPLATE_FILE = BRANCH_DIR / "templates" / "index.html"
 IMAGES_DIR = (BRANCH_DIR / "static" / "images").resolve()
 FALLBACK_IMAGES_DIR = (BRANCH_DIR.parent / "static" / "images").resolve()
+ROOT_AUDIO_DIR = (BRANCH_DIR.parent / "static" / "audio").resolve()
+BGM_FILE = "comaladuoc.mp3"
 CACHE_DIR = BRANCH_DIR / "instance" / "image-cache"
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_WIDTH = 1600
@@ -108,5 +110,11 @@ def index():
         if puzzle_src is not None
         else url_for("co_ma_la_duoc.static", filename="images/lego-picture.webp")
     )
+    bgm_path = ROOT_AUDIO_DIR / BGM_FILE
+    bgm_src = (
+        url_for("static", filename=f"audio/{BGM_FILE}", v=bgm_path.stat().st_mtime_ns)
+        if bgm_path.is_file()
+        else ""
+    )
     template_source = TEMPLATE_FILE.read_text(encoding="utf-8")
-    return render_template_string(template_source, puzzle_image=puzzle_url)
+    return render_template_string(template_source, puzzle_image=puzzle_url, bgm_src=bgm_src)

@@ -17,7 +17,7 @@ import argparse
 import threading
 from pathlib import Path
 
-from flask import Flask, Response, abort, render_template, request, send_file, send_from_directory
+from flask import Flask, Response, abort, render_template, request, send_file, send_from_directory, url_for
 
 from co_ma_la_duoc.app import co_ma_la_duoc_bp
 from giai.app import giai_bp
@@ -57,7 +57,13 @@ def root_blank():
 @app.route("/happybirthdaymain", strict_slashes=False)
 def happybirthdaymain():
     """Nhánh 1: Trang chào mừng và chúc mừng sinh nhật."""
-    return render_template("index.html")
+    bgm_path = STATIC_DIR / "audio" / "happybirthdaymain.mp3"
+    bgm_src = (
+        url_for("static", filename="audio/happybirthdaymain.mp3", v=bgm_path.stat().st_mtime_ns)
+        if bgm_path.is_file()
+        else ""
+    )
+    return render_template("index.html", bgm_src=bgm_src)
 
 
 @app.route("/happybirthdaymain/static/<path:filename>")

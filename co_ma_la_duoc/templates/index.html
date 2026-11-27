@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('co_ma_la_duoc.static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('co_ma_la_duoc.static', filename='css/style.css', v='20261127') }}">
 </head>
 <body data-puzzle-image="{{ puzzle_image }}">
   <!-- Nền giấy cotton rag ngà tự nhiên + khung in chìm mảnh -->
@@ -283,8 +283,21 @@
     </section>
   </main>
 
-  <script src="{{ url_for('co_ma_la_duoc.static', filename='js/config.js') }}"></script>
-  <script src="{{ url_for('co_ma_la_duoc.static', filename='js/sound.js') }}"></script>
-  <script src="{{ url_for('co_ma_la_duoc.static', filename='js/main.js') }}"></script>
+  <!-- Luồng phát nhạc nền chuẩn Media Playback (không dùng luồng thông báo, vượt chế độ im lặng trên điện thoại) -->
+  <audio
+    id="cmld-bgm"
+    src="{{ bgm_src or '/static/audio/comaladuoc.mp3' }}"
+    autoplay
+    loop
+    preload="auto"
+    playsinline
+    webkit-playsinline
+    hidden
+    aria-hidden="true"
+  ></audio>
+
+  <script src="{{ url_for('co_ma_la_duoc.static', filename='js/config.js', v='20261127') }}"></script>
+  <script src="{{ url_for('co_ma_la_duoc.static', filename='js/sound.js', v='20261127') }}"></script>
+  <script src="{{ url_for('co_ma_la_duoc.static', filename='js/main.js', v='20261127') }}"></script>
 </body>
 </html>

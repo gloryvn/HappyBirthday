@@ -42,7 +42,7 @@ async function intro() {
 }
 
 $('#openBtn').onclick = async () => {
-  Sound.init(); $('#openBtn').classList.remove('show');
+  Sound.init(); Sound.giftOpen && Sound.giftOpen(); $('#openBtn').classList.remove('show');
   const g = $('#gift'), r = g.getBoundingClientRect(); g.classList.add('open');
   FX.burst(r.left + r.width / 2, r.top + 40, 28, 's', 5.5);
   FX.burst(r.left + r.width / 2, r.top + 40, 12, 'h', 4.5);
@@ -62,6 +62,7 @@ function openEnvelope() {
   const env = $('#env');
   if (env.classList.contains('open')) return;
   env.classList.add('open');
+  Sound.envelopeOpen && Sound.envelopeOpen();
   setTimeout(() => env.scrollIntoView({ behavior: 'smooth', block: 'center' }), 600);
   setTimeout(() => {
     const r = env.getBoundingClientRect();

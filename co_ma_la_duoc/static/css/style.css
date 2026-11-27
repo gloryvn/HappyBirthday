@@ -221,6 +221,17 @@ body {
   opacity: 0.9;
 }
 
+.sound-toggle.is-standby {
+  border-color: var(--rosewood);
+  color: var(--rosewood);
+  animation: cmldSoundStandby 2.4s ease-in-out infinite;
+}
+
+@keyframes cmldSoundStandby {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(125, 56, 63, 0); }
+  50% { box-shadow: 0 0 0 5px rgba(125, 56, 63, 0.16); }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .sound-toggle:hover {
     background: #ffffff;

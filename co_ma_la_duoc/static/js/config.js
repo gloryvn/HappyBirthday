@@ -1,12 +1,14 @@
 /* ===== CẤU HÌNH NỘI DUNG & ÂM THANH — chỉ cần sửa file này ===== */
 window.CMLD_CONFIG = {
-  // ----- Âm thanh (Web Audio tự tổng hợp tiếng hộp nhạc / chuông pha lê dịu nhẹ) -----
+  // ----- Âm thanh (Media Playback chuẩn web nghe nhạc: vượt chế độ im lặng trên điện thoại) -----
   sound: {
     enabled: true,
-    masterVolume: 0.55,
-    ambient: true,        // nhạc nền hộp nhạc + chuông gió thoảng nhẹ
+    music: "/static/audio/comaladuoc.mp3",
+    musicVolume: 0.72,
+    masterVolume: 0.68,
+    ambient: false,       // tắt hộp nhạc tổng hợp nền khi đã có file nhạc mp3
     ambientVolume: 0.16,
-    sfxVolume: 0.42       // hiệu ứng âm thanh cho nút bấm, lật thẻ, ghép hình, vẽ bánh & gõ chữ
+    sfxVolume: 1.0        // hiệu ứng nút bấm, lật thẻ 3D, 80 mảnh ghép, vẽ bánh & gõ chữ
   },
 
   // ----- Màn 1: Trang chào mừng đầu tiên -----

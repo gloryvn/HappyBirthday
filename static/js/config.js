@@ -3,15 +3,15 @@ const CONFIG = {
   name: "pu pu",                        // tên người được chúc
   taps: 50,                             // số lần nhấn bánh
   colors: { pink: "#ffc2d4", cream: "#fff8ef", cherry: "#d6264f", gold: "#e6c27a" },
-  // ----- Âm thanh (Web Audio: nghe được cả khi điện thoại bật chế độ im lặng) -----
+  // ----- Âm thanh (Media Playback chuẩn web nghe nhạc: vượt chế độ im lặng trên điện thoại) -----
   sound: {
-    music: "",                 // đường dẫn file mp3 nền (ví dụ "static/audio/nhac.mp3"); để "" = nhạc dịu dàng tự tổng hợp
-    musicVolume: .28,
-    sfxVolume: .5,             // tiếng tương tác (nhấn bánh, hiệu ứng)
-    ambient: true,             // âm thanh tự phát: chime lấp lánh ngẫu nhiên, không cần thao tác
-    ambientVolume: .13,
-    ambientMinDelay: 7000,     // ms — khoảng nghỉ ngắn nhất giữa các chime
-    ambientMaxDelay: 16000     // ms — khoảng nghỉ dài nhất
+    music: "/static/audio/happybirthdaymain.mp3",
+    musicVolume: 0.72,
+    sfxVolume: 0.68,           // tiếng tương tác (mở quà, chạm bánh, mở thư, hiệu ứng)
+    ambient: false,            // tắt chime ngẫu nhiên khi đã có file nhạc nền mp3
+    ambientVolume: 0.13,
+    ambientMinDelay: 7000,
+    ambientMaxDelay: 16000
   },
 
   // ----- Giai đoạn 1: Màn hình chào -----

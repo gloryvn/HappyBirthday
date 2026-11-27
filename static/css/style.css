@@ -252,6 +252,16 @@ body.s3-scrolled .edition-mark {
 
 #snd.is-muted .snd-wave { opacity: 0; }
 #snd.is-muted .snd-slash { opacity: 0.9; }
+#snd.is-standby {
+  border-color: var(--rosewood);
+  color: var(--rosewood);
+  animation: sndStandbyPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes sndStandbyPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(158, 63, 85, 0); }
+  50% { box-shadow: 0 0 0 5px rgba(158, 63, 85, 0.16); }
+}
 
 @media (hover: hover) and (pointer: fine) {
   #snd:hover {
