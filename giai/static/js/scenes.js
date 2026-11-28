@@ -2078,16 +2078,28 @@ window.GiaiScenes = (() => {
     return cluster.map((b) => renderFullBlossom(b.cx, b.cy, b.s, b.r, b.t)).join("");
   }
 
-  function mountFinale(root, {
-    code,
-    getBookRect,
-    onDissolveUpdate,
-    onBookDissolve,
-    onPrepareReplay,
-    onReplay,
-    onAdmire,
-    setSkip,
-  }) {
+  function mountFinale(root, opts) {
+    // Ưu tiên sân khấu 3D WebGL/Three.js (sách tan thành hạt chấm nhỏ -> ghép rương -> ghép dần ổ khóa)
+    if (window.GiaiFinale3D && typeof window.GiaiFinale3D.mount === "function") {
+      try {
+        if (!window.GiaiFinale3D.isSupported || window.GiaiFinale3D.isSupported()) {
+          return window.GiaiFinale3D.mount(root, opts);
+        }
+      } catch (err) {
+        console.warn("[Giải] WebGL finale fallback to SVG:", err);
+      }
+    }
+
+    const {
+      code,
+      getBookRect,
+      onDissolveUpdate,
+      onBookDissolve,
+      onPrepareReplay,
+      onReplay,
+      onAdmire,
+      setSkip,
+    } = opts;
     const f = CFG.finale;
     const targetDigits = String(code || "333").replace(/\D/g, "").padEnd(3, "3").slice(0, 3).split("").map(Number);
 

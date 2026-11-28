@@ -1412,16 +1412,40 @@
   transition: opacity 0.65s ease;
 }
 
-/* Dải màn ảnh rộng điện ảnh (letterbox) khẽ khép lại ngay từ lúc sách tan và rút gọn khi sang hồi kết */
+/* Lớp phủ vignette nín thở hồi hộp (chỉ chạy opacity thuần GPU compositor, 0 reflow) */
+.finale-scene--webgl::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: calc(var(--suspense, 0) * 0.88);
+  background: radial-gradient(
+    ellipse 52% 48% at 50% 48%,
+    rgba(0, 0, 0, 0) 24%,
+    rgba(4, 3, 4, 0.42) 66%,
+    rgba(2, 1, 2, 0.86) 100%
+  );
+  will-change: opacity;
+}
+
+.finale-scene.is-epilogue::after,
+.finale-scene.is-admiring::after {
+  opacity: 0 !important;
+  transition: opacity 0.55s ease;
+}
+
+/* Dải màn ảnh rộng điện ảnh (letterbox) khẽ khép chặt thêm khi hồi hộp bằng transform thuần GPU */
 .finale-letterbox {
   position: absolute;
   left: 0;
   right: 0;
-  height: clamp(22px, 5.2vh, 46px);
+  height: clamp(32px, 6.8vh, 58px);
   background: #040303;
   z-index: 5;
   pointer-events: none;
-  transition: transform 0.95s var(--ease-out), opacity 0.7s ease;
+  will-change: transform, opacity;
+  transition: transform 0.72s var(--ease-out), opacity 0.7s ease;
 }
 
 .finale-letterbox--top {
@@ -1436,9 +1460,12 @@
   border-top: 1px solid rgba(203, 176, 130, 0.14);
 }
 
-.finale-scene.is-letterboxed:not(.is-epilogue):not(.is-admiring) .finale-letterbox--top,
+.finale-scene.is-letterboxed:not(.is-epilogue):not(.is-admiring) .finale-letterbox--top {
+  transform: translateY(calc(-12px + var(--suspense, 0) * 12px));
+}
+
 .finale-scene.is-letterboxed:not(.is-epilogue):not(.is-admiring) .finale-letterbox--bottom {
-  transform: translateY(0);
+  transform: translateY(calc(12px - var(--suspense, 0) * 12px));
 }
 
 .finale-scene.is-admiring {
@@ -1448,11 +1475,58 @@
 
 .finale-scene.is-admiring .finale-backdrop,
 .finale-scene.is-admiring .finale-cv,
+.finale-scene.is-admiring .finale-webgl-host,
 .finale-scene.is-admiring .finale-stage-wrap,
 .finale-scene.is-admiring .finale-caption,
 .finale-scene.is-admiring .finale-letterbox {
   opacity: 0 !important;
   pointer-events: none;
+}
+
+/* Sân khấu WebGL / Three.js toàn màn hình (không cắt biên tia sáng hay hạt bụi) */
+.finale-webgl-host {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  transition: opacity 0.55s ease;
+}
+
+.finale-webgl-canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Khung định vị trong suốt cho chiếc rương 3D ở chế độ Epilogue (đồng bộ camera.setViewOffset) */
+.finale-stage-spacer {
+  position: relative;
+  width: min(92vw, 800px);
+  height: min(76vh, 600px);
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+@media (min-width: 960px) {
+  .finale-scene.is-epilogue .finale-stage-spacer {
+    width: min(47vw, 560px);
+    height: min(68vh, 500px);
+  }
+}
+
+@media (max-width: 959px) {
+  .finale-scene.is-epilogue .finale-stage-spacer {
+    width: min(94vw, 420px);
+    height: clamp(200px, 33vh, 276px);
+  }
+}
+
+@supports (height: 1svh) {
+  @media (max-width: 959px) {
+    .finale-scene.is-epilogue .finale-stage-spacer {
+      height: clamp(200px, 33svh, 276px);
+    }
+  }
 }
 
 .finale-scene.is-admiring .finale-card {

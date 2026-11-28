@@ -169,6 +169,37 @@
     return Promise.race([p, new Promise((r) => setTimeout(r, timeoutMs))]);
   }
 
+  let finale3dLoadPromise = null;
+  function warmFinale3D() {
+    if (window.GiaiFinale3D && finale3dLoadPromise) return finale3dLoadPromise;
+    if (!ASSETS.finale3dModule) return Promise.resolve(null);
+    if (!finale3dLoadPromise) {
+      finale3dLoadPromise = Promise.all([
+        import(ASSETS.finale3dModule).catch(() => null),
+        ASSETS.chestLidTop ? warmImageUrl(ASSETS.chestLidTop, { urgent: true }) : Promise.resolve(null),
+        ASSETS.chestLidSkirt ? warmImageUrl(ASSETS.chestLidSkirt, { urgent: true }) : Promise.resolve(null),
+        ASSETS.chestLidBump ? warmImageUrl(ASSETS.chestLidBump, { urgent: true }) : Promise.resolve(null),
+        ASSETS.coverFront ? warmImageUrl(ASSETS.coverFront, { urgent: true }) : Promise.resolve(null),
+        ASSETS.coverBack ? warmImageUrl(ASSETS.coverBack, { urgent: true }) : Promise.resolve(null),
+      ])
+        .then(([mod, topImg, skirtImg, bumpImg, coverFrontImg, coverBackImg]) => {
+          const api = window.GiaiFinale3D || mod || null;
+          if (api && typeof api.setPreloadedImages === "function") {
+            api.setPreloadedImages({
+              top: topImg,
+              skirt: skirtImg,
+              bump: bumpImg,
+              coverFront: coverFrontImg,
+              coverBack: coverBackImg,
+            });
+          }
+          return api;
+        })
+        .catch(() => null);
+    }
+    return finale3dLoadPromise;
+  }
+
   function preloadForSpread(idx) {
     // Luôn nạp sẵn chương hiện tại (nếu có cảnh) và chương kế tiếp để mở cảnh tức thì
     if (idx <= 3) {
@@ -179,8 +210,10 @@
     } else if (idx === 7) {
       preloadChapterAssets(3, { urgent: true });
       preloadChapterAssets(4, { urgent: true });
+      warmFinale3D();
     } else if (idx >= 8) {
       preloadChapterAssets(4, { urgent: true });
+      warmFinale3D();
     }
   }
 
@@ -708,7 +741,8 @@
           beginLeafDragForward({ L: "endBack", R: "endBack" });
         } else if (def.isFinaleSpread) {
           pageDrag.mode = "closeFinale";
-          beginLeafDragForward({ L: 22, R: "endBack" });
+          el.book.classList.add("is-closing-cover");
+          beginLeafDragForward({ L: 23, R: null });
         } else if (spreadIdx < SPREADS.length - 1) {
           pageDrag.mode = "turnNext";
           beginLeafDragForward(SPREADS[spreadIdx + 1]);
@@ -819,13 +853,27 @@
       const commit = d.progress > 0.24 || d.vx < -320;
       if (commit) {
         isBusy = true;
-        await settleLeafSpring(leafSt.deg, 0, 180, () => {
-          setSpreadPages(20, 21);
+        cancelAutoGate();
+        el.hud.classList.remove("is-visible");
+        warmFinale3D();
+        bookMode = "transition";
+        SFX.bookClose();
+        FX.pageSparkles(innerWidth * 0.5, innerHeight * 0.48, -1);
+        setCamTarget(finaleClosedBookShot(), { omega: 4.8, zeta: 0.98 });
+        const degVel = clamp((d.vx / Math.max(180, pageWidth())) * 180, -720, -180);
+        await settleLeafSpring(leafSt.deg, -180, degVel, () => {
+          el.book.classList.remove("is-closing-cover");
+          el.book.classList.add("is-closed", "is-back-closed");
+          closedSt.mode = "settle";
+          closedSt.ry = closedSt.targetRy = 180;
+          closedSt.rx = closedSt.targetRx = 0;
+          closedSt.rz = closedSt.targetRz = 0;
         });
-        await launchGrandFinale({ alreadyTurnedLastLeaf: true });
+        await launchGrandFinale({ alreadyClosedBook: true });
       } else {
         isBusy = true;
         await settleLeafSpring(leafSt.deg, 0, 140, () => {
+          el.book.classList.remove("is-closing-cover");
           setSpreadPages(def.L, def.R);
         });
         isBusy = false;
@@ -1111,8 +1159,8 @@
       ? -cam.x.p * leafLift * 0.55
       : 0;
 
-    // Nhịp thở cầm sách rất nhẹ, hữu cơ (không đảo chòng chành cơ học)
-    const breathe = reduceMotion ? 0 : (leafSt.active ? 0.3 : 1);
+    // Nhịp thở cầm sách rất nhẹ, hữu cơ (khi đang chuyển giao sang WebGL đóng sách -> giữ tĩnh 100% để khớp pixel)
+    const breathe = (reduceMotion || bookMode === "transition") ? 0 : (leafSt.active ? 0.3 : 1);
     const driftY = Math.sin(t * 0.85) * 2.6 * breathe;
     const driftRx = Math.sin(t * 0.55) * 0.75 * breathe;
     const driftRy = Math.cos(t * 0.42) * 1.1 * breathe;
@@ -1633,6 +1681,22 @@
     el.book.style.removeProperty("--dissolve-spine");
   }
 
+  function finaleClosedBookShot() {
+    const pw = pageWidth();
+    const ph = pageHeight();
+    const s = isMobile()
+      ? clamp(Math.min((innerWidth * 0.74) / Math.max(180, pw), (innerHeight * 0.56) / Math.max(240, ph)), 0.70, 0.88)
+      : clamp((innerHeight * 0.56) / Math.max(260, ph), 0.74, 0.90);
+    return {
+      x: 0.5 * pw * s,
+      y: 0,
+      scale: s,
+      rx: 0,
+      ry: 0,
+      rz: 0,
+    };
+  }
+
   function finaleBookLiftShot(progress = 0) {
     const pw = pageWidth();
     const baseScale = isMobile()
@@ -1649,8 +1713,9 @@
     };
   }
 
-  function getBookScreenBounds() {
-    const r = el.book.getBoundingClientRect();
+  function getClosedBookRect() {
+    const targetEl = el.book.classList.contains("is-closed") ? el.closed : el.book;
+    const r = targetEl.getBoundingClientRect();
     if (r.width > 40 && r.height > 40) {
       const left = clamp(r.left, 8, innerWidth - 40);
       const right = clamp(r.right, left + 40, innerWidth - 8);
@@ -1658,38 +1723,79 @@
       const bottom = clamp(r.bottom, top + 40, innerHeight - 8);
       return { left, top, right, bottom, width: right - left, height: bottom - top };
     }
-    const fw = Math.min(innerWidth * 0.66, 620);
-    const fh = Math.min(innerHeight * 0.56, 440);
+    const fh = Math.min(innerHeight * 0.56, 480);
+    const fw = fh / 1.418;
     const left = (innerWidth - fw) * 0.5;
     const top = (innerHeight - fh) * 0.5;
     return { left, top, right: left + fw, bottom: top + fh, width: fw, height: fh };
   }
 
   async function closeBookToFinale() {
-    await launchGrandFinale({ alreadyTurnedLastLeaf: false });
+    if (isBusy) return;
+    isBusy = true;
+    const gen = runGen;
+    cancelAutoGate();
+    el.hud.classList.remove("is-visible");
+    warmFinale3D();
+
+    // Thống nhất 1 kịch bản điện ảnh: luôn gập đóng trọn vẹn tờ cuối sang mặt Bìa Sau (trang 23) giữa khung hình
+    setSpreadPages(20, 21);
+    clearViewportDissolveMask();
+    el.viewport.classList.remove("is-dissolved", "is-behind");
+    el.book.classList.remove("is-closed", "is-back-closed");
+    el.book.classList.add("is-closing-cover");
+    beginLeafDragForward({ L: 23, R: null });
+    await nextFrame();
+    await nextFrame();
+    if (gen !== runGen) return;
+
+    bookMode = "transition";
+    setCamTarget(finaleClosedBookShot(), { omega: 4.6, zeta: 0.98 });
+    SFX.bookClose();
+    FX.pageSparkles(innerWidth * 0.5, innerHeight * 0.48, -1);
+
+    await settleLeafSpring(0, -180, -155, () => {
+      el.book.classList.remove("is-closing-cover");
+      el.book.classList.add("is-closed", "is-back-closed");
+      closedSt.mode = "settle";
+      closedSt.ry = closedSt.targetRy = 180;
+      closedSt.rx = closedSt.targetRx = 0;
+      closedSt.rz = closedSt.targetRz = 0;
+    });
+    if (gen !== runGen) return;
+
+    await launchGrandFinale({ alreadyClosedBook: true });
   }
 
-  async function launchGrandFinale({ alreadyTurnedLastLeaf = false } = {}) {
-    if (isBusy && !alreadyTurnedLastLeaf) return;
+  async function launchGrandFinale({ alreadyClosedBook = false, initialSeekSec = null } = {}) {
+    if (isBusy && !alreadyClosedBook) return;
     isBusy = true;
     const gen = runGen;
     cancelAutoGate();
     el.hud.classList.remove("is-visible");
 
-    // Giữ trọn đôi trang in Chương 5 [20, 21] ấm áp, cân đối để từng dòng chữ thật tan thành bụi vàng
-    setSpreadPages(20, 21);
+    // Giữ khối sách bìa cứng đóng ở chính diện Bìa Sau để bàn giao 1:1 sang WebGL 3D (0 nhấp nháy, 0 lệch khung)
     bookMode = "transition";
     clearViewportDissolveMask();
     el.viewport.classList.remove("is-dissolved", "is-behind");
-    el.book.classList.remove("is-closed", "is-back-closed");
-    el.book.classList.add("is-awakening");
-    el.book.style.setProperty("--dissolve-spine", "0.55");
-    setCamTarget(finaleBookLiftShot(0), { omega: 3.2, zeta: 0.94 });
+    el.book.classList.remove("is-closing-cover", "is-awakening");
+    el.book.classList.add("is-closed", "is-back-closed");
+    closedSt.mode = "settle";
+    closedSt.ry = closedSt.targetRy = 180;
+    closedSt.rx = closedSt.targetRx = 0;
+    closedSt.rz = closedSt.targetRz = 0;
 
-    SFX.finaleWindup();
-    FX.pageSparkles(innerWidth * 0.5, innerHeight * 0.5, -1);
+    if (initialSeekSec !== null) {
+      snapCam(finaleClosedBookShot());
+    } else {
+      setCamTarget(finaleClosedBookShot(), { omega: 5.4, zeta: 0.98 });
+    }
 
-    await sleep(160);
+    // Nạp sẵn module WebGL Three.js + ảnh bìa/rương trước khi bàn giao Frame 0
+    const moduleReady = Promise.race([warmFinale3D(), new Promise((r) => setTimeout(r, 1800))]);
+    await Promise.all([initialSeekSec === null ? sleep(220) : nextFrame(), moduleReady]);
+    if (gen !== runGen) return;
+    await nextFrame();
     if (gen !== runGen) return;
 
     const dissolveBookNow = () => {
@@ -1700,7 +1806,16 @@
       FX.setAmbientPaused?.(true);
     };
 
-    // Tan biến đa tầng thuần GPU (không SVG displacement / blur filter): chữ nhấc lên -> bìa & xấp giấy mờ -> mặt giấy co mềm vào gáy sáng
+    // Khi sân khấu WebGL dựng xong khung đầu tiên của quyển sách 3D -> ẩn sách DOM ngay để không chồng hình
+    const handleWebGLTakeover = () => {
+      if (gen !== runGen) return;
+      clearViewportDissolveMask();
+      el.viewport.classList.add("is-dissolved", "is-behind");
+      el.book.classList.remove("is-awakening");
+      FX.setAmbientPaused?.(true);
+    };
+
+    // Tan biến đa tầng thuần GPU (chỉ dùng cho nhánh dự phòng SVG nếu trình duyệt không hỗ trợ WebGL)
     const applyBookDissolveFrame = (p) => {
       if (gen !== runGen) return;
       if (p <= 0.001) {
@@ -1729,7 +1844,6 @@
       el.book.style.setProperty("--dissolve-warm", warmP.toFixed(3));
       el.book.style.setProperty("--dissolve-spine", spineP.toFixed(3));
 
-      // Mặt nạ thu dần vào trục gáy sáng trực tiếp trên .book (nhẹ hơn toàn màn hình, thuần GPU)
       const maskP = Math.pow(clamp(p, 0, 1), 0.92);
       const rxPct = Math.round((118 - maskP * 112) * 2) / 2;
       const ryPct = Math.round((124 - maskP * 108) * 2) / 2;
@@ -1748,8 +1862,14 @@
       setCamTarget(finaleBookLiftShot(p), { omega: 2.9, zeta: 0.95 });
     };
 
-    const prepareBookForReplay = () => {
+    const prepareBookForReplay = (meta = {}) => {
       if (gen !== runGen) return;
+      if (meta && meta.isWebGL) {
+        // Trong chế độ WebGL, sách 3D đóng tự khởi chạy lại ngay từ Frame 0 -> giữ DOM sách ẩn sạch sẽ
+        el.viewport.classList.add("is-dissolved", "is-behind");
+        FX.setAmbientPaused?.(true);
+        return;
+      }
       FX.setAmbientPaused?.(false);
       bookMode = "transition";
       setSpreadPages(20, 21);
@@ -1764,11 +1884,13 @@
 
     mountChapterScene(SCENES.mountFinale, {
       code: finaleCode,
-      getBookRect: getBookScreenBounds,
+      getBookRect: getClosedBookRect,
+      onWebGLTakeover: handleWebGLTakeover,
       onDissolveUpdate: applyBookDissolveFrame,
       onBookDissolve: dissolveBookNow,
       onPrepareReplay: prepareBookForReplay,
       onReplay: replayAll,
+      initialSeekSec,
       onAdmire: (admiring) => {
         clearViewportDissolveMask();
         el.book.classList.remove("is-awakening");
@@ -1783,7 +1905,7 @@
           el.viewport.classList.remove("is-dissolved", "is-behind");
           setCamTarget(finaleShot(true), { omega: 4.6, zeta: 0.98 });
         } else {
-          el.viewport.classList.add("is-dissolved");
+          el.viewport.classList.add("is-dissolved", "is-behind");
         }
       },
     });
@@ -1899,8 +2021,157 @@
 
   /* ========================================================================
      Khởi động: dựng quyển sách 3D đóng xoay tròn ở cảnh mở đầu
+     (Chỉ trên localhost: hỗ trợ đầy đủ query debug ?page=, ?spread=, ?chapter=,
+      ?solution=, ?scene=, ?gate=1, ?unlock=1, ?side=, ?close=1, ?finaleDebug=1&t=N)
      ======================================================================== */
   el.book.classList.add("is-closed");
   snapCam(openingShot());
   requestAnimationFrame(renderLoop);
+
+  if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    const qs = new URLSearchParams(location.search);
+    const hasDebugParam =
+      qs.has("finaleDebug") ||
+      qs.has("page") ||
+      qs.has("spread") ||
+      qs.has("chapter") ||
+      qs.has("scene") ||
+      qs.has("solution");
+
+    if (hasDebugParam) {
+      const unlockAll = qs.get("unlock") === "1";
+      const tParam = qs.get("t");
+      const seekSec = tParam !== null && !Number.isNaN(parseFloat(tParam)) ? parseFloat(tParam) : null;
+      const sceneParam = (qs.get("scene") || "").trim().toLowerCase();
+      const pageParam = qs.has("page") ? parseInt(qs.get("page"), 10) : NaN;
+      const spreadParam = qs.has("spread") ? parseInt(qs.get("spread"), 10) : NaN;
+      const chapterParam = qs.has("chapter") ? parseInt(qs.get("chapter"), 10) : NaN;
+      const solutionParam = qs.has("solution") ? parseInt(qs.get("solution"), 10) : NaN;
+      const sideParam = (qs.get("side") || "").trim().toLowerCase();
+      const autoGate = qs.get("gate") === "1";
+      const autoClose = qs.get("close") === "1";
+
+      const unlockUpTo = (maxChId) => {
+        for (let id = 1; id <= maxChId; id++) solvedChapters.add(id);
+      };
+      if (unlockAll) unlockUpTo(5);
+
+      const jumpToOpenSpread = (idx, preferredSide = null) => {
+        const sIdx = clamp(idx, 0, SPREADS.length - 1);
+        const def = SPREADS[sIdx];
+        if (!unlockAll) {
+          if (def.isFinaleSpread) unlockUpTo(4);
+          else if (def.chIdx > 0) unlockUpTo(def.chIdx);
+        }
+        el.opening.classList.add("is-hidden");
+        el.book.classList.remove("is-closed", "is-back-closed", "is-opening-cover", "is-closing-cover");
+        el.viewport.classList.remove("is-dissolved", "is-behind");
+        spreadIdx = sIdx;
+        bookMode = "open";
+        if (preferredSide === "left" || preferredSide === "right") {
+          activeSide = preferredSide;
+        } else {
+          activeSide = isReadablePage(def.R) ? "right" : "left";
+        }
+        setSpreadPages(def.L, def.R);
+        snapCam(readingShot(activeSide));
+        updateUI();
+        return def;
+      };
+
+      const launchDebugFinale = () => {
+        unlockUpTo(5);
+        el.opening.classList.add("is-hidden");
+        spreadIdx = SPREADS.length - 1;
+        if (autoClose && seekSec === null) {
+          jumpToOpenSpread(SPREADS.length - 1, "right");
+          setTimeout(() => { closeBookToFinale(); }, 160);
+          return;
+        }
+        el.book.classList.add("is-closed", "is-back-closed");
+        closedSt.mode = "settle";
+        closedSt.ry = closedSt.targetRy = 180;
+        closedSt.rx = closedSt.targetRx = 0;
+        closedSt.rz = closedSt.targetRz = 0;
+        snapCam(finaleClosedBookShot());
+        setTimeout(() => {
+          launchGrandFinale({ alreadyClosedBook: true, initialSeekSec: seekSec });
+        }, 80);
+      };
+
+      if (qs.get("finaleDebug") === "1" || sceneParam === "finale") {
+        launchDebugFinale();
+      } else if (sceneParam === "backcover" || pageParam === 23) {
+        unlockUpTo(5);
+        el.opening.classList.add("is-hidden");
+        el.book.classList.add("is-closed", "is-back-closed");
+        bookMode = "closed-back";
+        closedSt.mode = "backSway";
+        closedSt.ry = 180;
+        closedSt.rx = 3;
+        closedSt.rz = 0;
+        snapCam(finaleShot(true));
+      } else if (sceneParam === "film" || sceneParam === "jake" || sceneParam === "puzzle") {
+        const cfgMap = {
+          film: { chId: 2, spread: 6, mountFn: SCENES.mountFilm },
+          jake: { chId: 3, spread: 7, mountFn: SCENES.mountJake },
+          puzzle: { chId: 4, spread: 8, mountFn: SCENES.mountPuzzle3D },
+        };
+        const target = cfgMap[sceneParam];
+        unlockUpTo(target.chId);
+        jumpToOpenSpread(target.spread, "right");
+        el.viewport.classList.add("is-dissolved", "is-behind");
+        waitChapterAssets(target.chId, 2000).then(() => {
+          mountChapterScene(target.mountFn, {
+            onDone: async () => {
+              await clearChapterScene();
+              el.viewport.classList.remove("is-behind");
+              requestAnimationFrame(() => el.viewport.classList.remove("is-dissolved"));
+              updateUI();
+            },
+          });
+        });
+      } else if (!Number.isNaN(solutionParam) && SOLUTIONS.has(solutionParam)) {
+        unlockUpTo(solutionParam);
+        const solSpread = SPREADS.findIndex((s) => s.lockChapter === solutionParam);
+        jumpToOpenSpread(solSpread >= 0 ? solSpread : 3, "right");
+        const ch = chapterById(solutionParam);
+        if (ch) {
+          setTimeout(async () => {
+            await runOnPageSolution(ch, { isReplay: false });
+            clearActiveSolution();
+            setCamTarget(readingShot(activeSide), { omega: 5.0, zeta: 0.98 });
+            isBusy = false;
+            updateUI();
+          }, 120);
+        }
+      } else if (pageParam === 1 || sceneParam === "cover") {
+        // Giữ nguyên màn mở đầu bìa trước 3D
+      } else if (!Number.isNaN(pageParam) && pageParam >= 2 && pageParam <= 21) {
+        const idx = SPREADS.findIndex((s) => s.L === pageParam || s.R === pageParam);
+        const pageSide = sideParam || (pageParam % 2 === 0 ? "left" : "right");
+        const def = jumpToOpenSpread(idx >= 0 ? idx : 0, pageSide);
+        if (autoGate && def.lockChapter) {
+          setTimeout(() => openCodeGate(chapterById(def.lockChapter)), 120);
+        } else if (autoClose && def.isFinaleSpread) {
+          setTimeout(() => closeBookToFinale(), 160);
+        }
+      } else if (!Number.isNaN(spreadParam) && spreadParam >= 0 && spreadParam < SPREADS.length) {
+        const def = jumpToOpenSpread(spreadParam, sideParam || null);
+        if (autoGate && def.lockChapter) {
+          setTimeout(() => openCodeGate(chapterById(def.lockChapter)), 120);
+        } else if (autoClose && def.isFinaleSpread) {
+          setTimeout(() => closeBookToFinale(), 160);
+        }
+      } else if (!Number.isNaN(chapterParam) && chapterParam >= 1 && chapterParam <= 5) {
+        const chapterStartSpreads = { 1: 3, 2: 4, 3: 7, 4: 8, 5: 9 };
+        const def = jumpToOpenSpread(chapterStartSpreads[chapterParam] ?? 3, sideParam || "right");
+        if (autoGate && def.lockChapter) {
+          setTimeout(() => openCodeGate(chapterById(def.lockChapter)), 120);
+        } else if (autoClose && def.isFinaleSpread) {
+          setTimeout(() => closeBookToFinale(), 160);
+        }
+      }
+    }
+  }
 })();

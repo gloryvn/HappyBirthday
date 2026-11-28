@@ -3,8 +3,10 @@
    - Nhạc nền: HTML5 <audio autoplay loop> chuẩn luồng Media Playback
      (navigator.audioSession = "playback" + MediaSession API), vượt chế độ
      im lặng trên điện thoại, phát ngay khi truy cập trang và lặp liên tục giai.mp3.
-   - Hiệu ứng chuyển động & xuất hiện (SFX): Web Audio cân bằng hài hòa với
-     giai.mp3 — đủ rõ nét, tinh tế mà không lấn át giai điệu nền.
+   - Hiệu ứng chuyển động & xuất hiện (SFX): Web Audio đồng bộ tuyệt đối giọng
+     Rê trưởng (D Major) của giai.mp3, tách 2 bus (melodic + foley), phòng vang
+     đồng nhịp 81 BPM, EQ khoang tần số 2.5 kHz, Compressor + Safety Limiter và
+     ducking nhạc nền mượt mà theo từng khoảnh khắc điện ảnh.
    ========================================================================== */
 window.GiaiSound = (() => {
   "use strict";
@@ -14,9 +16,9 @@ window.GiaiSound = (() => {
     ? ASSETS.bgmTracks.filter((t) => t && typeof t.src === "string" && t.src.length > 0)
     : [];
 
-  // Nhạc nền giai.mp3 vang rõ ngay từ đoạn mở đầu hộp nhạc; SFX tách nhẹ, không lấn át
-  const TARGET_BGM_VOLUME = 0.72;
-  const MASTER_SFX_GAIN = 0.68;
+  // Nhạc nền giai.mp3 ấm áp cân bằng; SFX tách phổ rõ nét, hòa âm thuần Rê trưởng (D Major)
+  const TARGET_BGM_VOLUME = 0.54;
+  const MASTER_SFX_GAIN = 1.0;
   const GESTURE_EVENTS = [
     "pointerdown",
     "pointerup",
@@ -28,8 +30,14 @@ window.GiaiSound = (() => {
     "keydown",
   ];
 
+  // Thang âm ngũ cung Rê trưởng (D Major: D-E-F#-A-B) đồng điệu 100% với giai.mp3
+  const D_PENTA = [440.0, 493.88, 587.33, 659.25, 739.99, 880.0, 987.77, 1174.66];
+  const D_PENTA_HI = [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66, 1318.51];
+
   let ctx = null;
   let sfxBus = null;
+  let foleyBus = null;
+  let sfxDrive = null;
   let master = null;
   let noiseBuf = null;
 
@@ -47,6 +55,18 @@ window.GiaiSound = (() => {
   let mediaSessionHandlersBound = false;
   let fadeRaf = 0;
 
+  // Quản lý âm lượng BGM 2 lớp: baseBgmVol (fade vào/ra) × duckFactor (nhường không gian mượt cho SFX)
+  let baseBgmVol = TARGET_BGM_VOLUME;
+  let duckFactor = 1;
+  let duckTarget = 1;
+  let duckHoldUntil = 0;
+  let duckReleaseMs = 700;
+  let duckRaf = 0;
+  let duckLastTs = 0;
+
+  let tickSeq = 0;
+  let dialSeq = 0;
+
   const failedTracks = new Set();
   const prefetchedSrcs = new Set();
   const stateListeners = new Set();
@@ -54,14 +74,20 @@ window.GiaiSound = (() => {
   let ambientTimer = 0;
   let ambientRunning = false;
 
-  // Hợp âm dự phòng (chỉ dùng nếu không tải được file giai.mp3)
+  // Hợp âm dự phòng Rê trưởng ấm áp Dmaj9 -> Bm9 -> Gmaj7 -> A6/9 (chỉ dùng nếu không tải được giai.mp3)
   const CHORDS = [
-    [293.66, 349.23, 440.0, 523.25, 659.25],
-    [233.08, 293.66, 349.23, 440.0, 587.33],
-    [261.63, 349.23, 440.0, 523.25, 659.25],
-    [220.0, 293.66, 329.63, 440.0, 523.25],
+    [293.66, 369.99, 440.0, 554.37, 659.25],
+    [246.94, 293.66, 369.99, 440.0, 554.37],
+    [196.0, 293.66, 369.99, 493.88, 587.33],
+    [220.0, 329.63, 369.99, 493.88, 554.37],
   ];
   let chordIdx = 0;
+
+  function effectiveSfxDrive() {
+    // Trên iOS, <audio>.volume bị khóa cứng ở 1.0 (+5.3dB so với Desktop 0.54)
+    // nên cộng bù lực trước Limiter để SFX luôn sắc rõ hài hòa trên mọi thiết bị.
+    return isVolumeWritable ? MASTER_SFX_GAIN : Math.min(1.65, MASTER_SFX_GAIN * 1.42);
+  }
 
   /* ------------------------------------------------------------------------
      Cấu hình luồng âm thanh Media Playback (không dùng luồng thông báo/ambient)
@@ -173,12 +199,73 @@ window.GiaiSound = (() => {
   }
 
   /* ------------------------------------------------------------------------
-     Điều chỉnh âm lượng êm ái trên Desktop & Android (iOS dùng âm lượng cứng)
+     Điều chỉnh âm lượng êm ái & Ducking theo từng hiệu ứng (Desktop & Android)
      ------------------------------------------------------------------------ */
   function cancelVolumeFade() {
     if (fadeRaf) {
       cancelAnimationFrame(fadeRaf);
       fadeRaf = 0;
+    }
+  }
+
+  function applyBgmVolume() {
+    if (!bgAudio || !isVolumeWritable) return;
+    const v = Math.min(1, Math.max(0, baseBgmVol * duckFactor));
+    try {
+      bgAudio.volume = v;
+    } catch (_) {}
+  }
+
+  function resetDuck() {
+    if (duckRaf) {
+      cancelAnimationFrame(duckRaf);
+      duckRaf = 0;
+    }
+    duckFactor = 1;
+    duckTarget = 1;
+    duckHoldUntil = 0;
+    duckReleaseMs = 700;
+    duckLastTs = 0;
+  }
+
+  function duckBgm(depth = 0.72, holdMs = 280, releaseMs = 740) {
+    if (!enabled || userMuted || !bgAudio || bgAudio.paused || !isVolumeWritable) return;
+    const clamped = Math.min(1, Math.max(0.45, depth));
+    const now = performance.now();
+    duckTarget = Math.min(duckTarget, clamped);
+    duckHoldUntil = Math.max(duckHoldUntil, now + Math.max(40, holdMs));
+    duckReleaseMs = Math.max(duckReleaseMs, Math.max(240, releaseMs));
+
+    if (!duckRaf) {
+      duckLastTs = now;
+      const step = (ts) => {
+        const dt = Math.min(60, Math.max(4, ts - duckLastTs));
+        duckLastTs = ts;
+        if (!bgAudio || !enabled || userMuted) {
+          duckRaf = 0;
+          return;
+        }
+        if (ts < duckHoldUntil) {
+          const kAtk = 1 - Math.exp(-dt / 42);
+          duckFactor += (duckTarget - duckFactor) * kAtk;
+        } else {
+          duckTarget = 1;
+          const tau = Math.max(150, duckReleaseMs * 0.42);
+          const kRel = 1 - Math.exp(-dt / tau);
+          duckFactor += (1 - duckFactor) * kRel;
+        }
+        applyBgmVolume();
+        if (ts >= duckHoldUntil && Math.abs(1 - duckFactor) < 0.003) {
+          duckFactor = 1;
+          duckTarget = 1;
+          duckReleaseMs = 700;
+          applyBgmVolume();
+          duckRaf = 0;
+          return;
+        }
+        duckRaf = requestAnimationFrame(step);
+      };
+      duckRaf = requestAnimationFrame(step);
     }
   }
 
@@ -198,27 +285,26 @@ window.GiaiSound = (() => {
 
   function fadeBgmVolume(targetVol, durMs, onDone) {
     cancelVolumeFade();
+    const clampedTarget = Math.min(1, Math.max(0, targetVol));
     if (!bgAudio) {
+      baseBgmVol = clampedTarget;
       if (onDone) onDone();
       return;
     }
-    const clampedTarget = Math.min(1, Math.max(0, targetVol));
     if (!isVolumeWritable || durMs <= 16) {
-      try {
-        bgAudio.volume = clampedTarget;
-      } catch (_) {}
+      baseBgmVol = clampedTarget;
+      applyBgmVolume();
       if (onDone) onDone();
       return;
     }
 
-    const fromVol = bgAudio.volume;
+    const fromVol = baseBgmVol;
     const start = performance.now();
     function step(now) {
       const p = Math.min(1, (now - start) / durMs);
       const eased = 1 - Math.pow(1 - p, 2);
-      try {
-        bgAudio.volume = Math.min(1, Math.max(0, fromVol + (clampedTarget - fromVol) * eased));
-      } catch (_) {}
+      baseBgmVol = Math.min(1, Math.max(0, fromVol + (clampedTarget - fromVol) * eased));
+      applyBgmVolume();
       if (p < 1) {
         fadeRaf = requestAnimationFrame(step);
       } else {
@@ -278,11 +364,9 @@ window.GiaiSound = (() => {
 
     bgAudio = el;
     isVolumeWritable = detectWritableVolume(bgAudio);
-    if (isVolumeWritable) {
-      try {
-        bgAudio.volume = TARGET_BGM_VOLUME;
-      } catch (_) {}
-    }
+    baseBgmVol = TARGET_BGM_VOLUME;
+    applyBgmVolume();
+    syncMasterGain();
 
     bgAudio.addEventListener("loadedmetadata", () => {
       if (!bgAudio.paused) syncMediaSession(true);
@@ -304,9 +388,8 @@ window.GiaiSound = (() => {
       failedTracks.delete(trackIdx);
       removeGestureUnlockListeners();
       if (isVolumeWritable && !fadeRaf) {
-        try {
-          bgAudio.volume = TARGET_BGM_VOLUME;
-        } catch (_) {}
+        baseBgmVol = TARGET_BGM_VOLUME;
+        applyBgmVolume();
       }
       syncMediaSession(true);
       notifyStateChange();
@@ -316,6 +399,7 @@ window.GiaiSound = (() => {
     bgAudio.addEventListener("pause", () => {
       playInFlight = false;
       if (bgAudio.ended) return;
+      resetDuck();
       syncMediaSession(false);
 
       // Chỉ coi là người dùng chủ động tắt nếu nhạc ĐÃ từng phát trước đó (tránh lỗi pause lúc autoplay bị chặn)
@@ -399,10 +483,8 @@ window.GiaiSound = (() => {
     internalPause = false;
     el.muted = false;
     if (isVolumeWritable) {
-      try {
-        // Không bắt đầu từ 0.02 để đoạn dạo hộp nhạc đầu giai.mp3 vang rõ ngay lập tức
-        el.volume = fadeInMs > 0 ? TARGET_BGM_VOLUME * 0.65 : TARGET_BGM_VOLUME;
-      } catch (_) {}
+      baseBgmVol = fadeInMs > 0 ? TARGET_BGM_VOLUME * 0.65 : TARGET_BGM_VOLUME;
+      applyBgmVolume();
     }
 
     playInFlight = true;
@@ -427,9 +509,8 @@ window.GiaiSound = (() => {
           if (isVolumeWritable) {
             if (fadeInMs > 0) fadeBgmVolume(TARGET_BGM_VOLUME, fadeInMs);
             else {
-              try {
-                el.volume = TARGET_BGM_VOLUME;
-              } catch (_) {}
+              baseBgmVol = TARGET_BGM_VOLUME;
+              applyBgmVolume();
             }
           }
           syncMediaSession(true);
@@ -450,9 +531,8 @@ window.GiaiSound = (() => {
       if (isVolumeWritable) {
         if (fadeInMs > 0) fadeBgmVolume(TARGET_BGM_VOLUME, fadeInMs);
         else {
-          try {
-            el.volume = TARGET_BGM_VOLUME;
-          } catch (_) {}
+          baseBgmVol = TARGET_BGM_VOLUME;
+          applyBgmVolume();
         }
       }
       syncMediaSession(true);
@@ -464,11 +544,13 @@ window.GiaiSound = (() => {
     if (!bgAudio) return;
     playInFlight = false;
     if (bgAudio.paused) {
+      resetDuck();
       syncMediaSession(false);
       return;
     }
     const doPause = () => {
       if (enabled && !userMuted) return;
+      resetDuck();
       internalPause = true;
       try {
         bgAudio.pause();
@@ -513,13 +595,43 @@ window.GiaiSound = (() => {
 
   /* ------------------------------------------------------------------------
      Web Audio API cho hiệu ứng chuyển động & xuất hiện (SFX)
-     Tách bạch nhẹ nhàng khỏi giai.mp3 (+1.8dB @ 2.6kHz + Compressor mềm)
-     để nghe rõ từng thao tác mà tuyệt đối không lấn át nhạc nền
+     Đường tín hiệu:
+       sfxBus (melodic) + foleyBus (tactile)
+       -> Phòng vang thư phòng ấm đồng nhịp 81 BPM (HPF 280Hz -> Delay 0.24s/0.37s -> LPF 2.7kHz)
+       -> EQ khoang tần số (-1.8dB @ 360Hz, +3.2dB @ 2.5kHz, -2dB @ 7.2kHz)
+       -> sfxDrive (bù lực trên iOS) -> Glue Compressor -> Safety Limiter -> master
      ------------------------------------------------------------------------ */
   function syncMasterGain() {
-    if (master && ctx) {
-      master.gain.setTargetAtTime(enabled ? MASTER_SFX_GAIN : 0.0001, ctx.currentTime, 0.06);
+    if (!ctx) return;
+    if (sfxDrive) {
+      sfxDrive.gain.setTargetAtTime(effectiveSfxDrive(), ctx.currentTime, 0.04);
     }
+    if (master) {
+      master.gain.setTargetAtTime(enabled ? 1.0 : 0.0001, ctx.currentTime, 0.05);
+    }
+  }
+
+  function buildNoiseBuffer(c) {
+    const len = Math.floor(c.sampleRate * 2);
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const ch = buf.getChannelData(0);
+    // Pha 60% nhiễu trắng + 40% nhiễu hồng mềm cho tiếng lật giấy cotton, khói & chốt khóa tự nhiên
+    let b0 = 0, b1 = 0, b2 = 0;
+    let peak = 0.001;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + w * 0.029;
+      b1 = 0.985 * b1 + w * 0.032;
+      b2 = 0.950 * b2 + w * 0.048;
+      const pink = (b0 + b1 + b2 + w * 0.18) * 1.35;
+      const sample = w * 0.6 + pink * 0.4;
+      ch[i] = sample;
+      const a = Math.abs(sample);
+      if (a > peak) peak = a;
+    }
+    const norm = 0.92 / peak;
+    for (let i = 0; i < len; i++) ch[i] *= norm;
+    return buf;
   }
 
   function ensure() {
@@ -528,88 +640,172 @@ window.GiaiSound = (() => {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
-      ctx = new AC();
+      try {
+        ctx = new AC();
+      } catch (_) {
+        return null;
+      }
 
       sfxBus = ctx.createGain();
       sfxBus.gain.value = 1.0;
 
-      const presence = ctx.createBiquadFilter();
-      presence.type = "highshelf";
-      presence.frequency.value = 2600;
-      presence.gain.value = 1.8;
+      foleyBus = ctx.createGain();
+      foleyBus.gain.value = 1.15;
 
-      let outNode = presence;
+      // Phòng vang thư phòng ấm áp đồng điệu không gian của giai.mp3
+      const revIn = ctx.createBiquadFilter();
+      revIn.type = "highpass";
+      revIn.frequency.value = 280;
+
+      const d1 = ctx.createDelay(1.2);
+      const d2 = ctx.createDelay(1.2);
+      d1.delayTime.value = 0.24;
+      d2.delayTime.value = 0.37;
+
+      const damp = ctx.createBiquadFilter();
+      damp.type = "lowpass";
+      damp.frequency.value = 2700;
+
+      const fb = ctx.createGain();
+      fb.gain.value = 0.23;
+
+      const wet = ctx.createGain();
+      wet.gain.value = 0.24;
+
+      const foleyWet = ctx.createGain();
+      foleyWet.gain.value = 0.08;
+
+      revIn.connect(d1);
+      d1.connect(damp);
+      damp.connect(d2);
+      d2.connect(fb);
+      fb.connect(d1);
+      damp.connect(wet);
+      d2.connect(wet);
+
+      // Tách phổ tần tinh tế khỏi dải trầm-trung dày của giai.mp3 (86.7% năng lượng < 800Hz)
+      const antiMud = ctx.createBiquadFilter();
+      antiMud.type = "peaking";
+      antiMud.frequency.value = 360;
+      antiMud.Q.value = 0.9;
+      antiMud.gain.value = -1.8;
+
+      const presence = ctx.createBiquadFilter();
+      presence.type = "peaking";
+      presence.frequency.value = 2500;
+      presence.Q.value = 0.85;
+      presence.gain.value = 3.2;
+
+      const airSmooth = ctx.createBiquadFilter();
+      airSmooth.type = "highshelf";
+      airSmooth.frequency.value = 7200;
+      airSmooth.gain.value = -2.0;
+
+      sfxDrive = ctx.createGain();
+      sfxDrive.gain.value = effectiveSfxDrive();
+
+      sfxBus.connect(antiMud);
+      sfxBus.connect(revIn);
+      foleyBus.connect(antiMud);
+      foleyBus.connect(foleyWet);
+      foleyWet.connect(revIn);
+      wet.connect(antiMud);
+
+      antiMud.connect(presence);
+      presence.connect(airSmooth);
+      airSmooth.connect(sfxDrive);
+
+      let outNode = sfxDrive;
       if (typeof ctx.createDynamicsCompressor === "function") {
-        const comp = ctx.createDynamicsCompressor();
-        comp.threshold.value = -12;
-        comp.knee.value = 16;
-        comp.ratio.value = 4;
-        comp.attack.value = 0.005;
-        comp.release.value = 0.14;
-        presence.connect(comp);
-        outNode = comp;
+        const glue = ctx.createDynamicsCompressor();
+        glue.threshold.value = -14;
+        glue.knee.value = 14;
+        glue.ratio.value = 2.6;
+        glue.attack.value = 0.005;
+        glue.release.value = 0.14;
+
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.value = -1.8;
+        limiter.knee.value = 4;
+        limiter.ratio.value = 16;
+        limiter.attack.value = 0.002;
+        limiter.release.value = 0.07;
+
+        sfxDrive.connect(glue);
+        glue.connect(limiter);
+        outNode = limiter;
       }
 
       master = ctx.createGain();
-      master.gain.value = MASTER_SFX_GAIN;
+      master.gain.value = enabled ? 1.0 : 0.0001;
 
-      sfxBus.connect(presence);
       outNode.connect(master);
       master.connect(ctx.destination);
 
-      // Buffer nhiễu trắng dùng cho tiếng lật giấy, trượt phiếu & làn khói
-      const len = ctx.sampleRate * 2;
-      noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
-      const ch = noiseBuf.getChannelData(0);
-      for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+      noiseBuf = buildNoiseBuffer(ctx);
     }
     if (ctx.state === "suspended") ctx.resume().catch(() => {});
     return ctx;
   }
 
-  function tone(freq, dur, vol, type = "sine", delay = 0, attack = 0.014) {
+  function tone(freq, dur, vol, type = "sine", delay = 0, attack = 0.009, bus = sfxBus) {
     const c = ensure();
-    if (!c || !sfxBus) return;
-    const t = c.currentTime + delay;
+    const targetBus = bus || sfxBus;
+    if (!c || !targetBus) return;
+    const t = c.currentTime + Math.max(0.004, delay);
     const osc = c.createOscillator();
     const g = c.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, t);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + Math.min(attack, dur * 0.35));
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.gain.linearRampToValueAtTime(Math.max(0.0002, vol), t + Math.min(attack, dur * 0.28));
+    g.gain.exponentialRampToValueAtTime(0.0002, t + dur);
     osc.connect(g);
-    g.connect(sfxBus);
+    g.connect(targetBus);
     osc.start(t);
-    osc.stop(t + dur + 0.04);
+    osc.stop(t + dur + 0.05);
   }
 
-  // Nốt chuông nhẹ tinh tế kèm họa âm quãng tám dịu
-  function chimeTone(freq, dur, vol, delay = 0) {
-    tone(freq, dur, vol, "triangle", delay, 0.012);
-    tone(freq * 2, dur * 0.62, vol * 0.25, "sine", delay + 0.008, 0.012);
+  // Nốt celesta / chuông pha lê 3 bậc họa âm xuyên sáng êm ái trên nền giai.mp3
+  function chimeTone(freq, dur, vol, delay = 0, bus = sfxBus) {
+    tone(freq, dur, vol, "triangle", delay, 0.007, bus);
+    if (freq * 2 < 8400) {
+      tone(freq * 2, dur * 0.62, vol * 0.36, "sine", delay + 0.004, 0.006, bus);
+    }
+    if (freq * 3 < 7600) {
+      tone(freq * 3, dur * 0.28, vol * 0.14, "sine", delay + 0.002, 0.004, bus);
+    }
   }
 
-  function noiseBurst(dur, freqFrom, freqTo, q, vol, delay = 0) {
+  function noiseBurst(dur, freqFrom, freqTo, q, vol, delay = 0, bus = foleyBus) {
     const c = ensure();
-    if (!c || !noiseBuf || !sfxBus) return;
-    const t = c.currentTime + delay;
+    const targetBus = bus || foleyBus || sfxBus;
+    if (!c || !noiseBuf || !targetBus) return;
+    const t = c.currentTime + Math.max(0.004, delay);
     const src = c.createBufferSource();
     src.buffer = noiseBuf;
     const filter = c.createBiquadFilter();
     filter.type = "bandpass";
-    filter.frequency.setValueAtTime(freqFrom, t);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(80, freqTo), t + dur);
+    filter.frequency.setValueAtTime(Math.max(100, freqFrom), t);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(80, freqTo), t + Math.max(0.015, dur));
     filter.Q.value = q;
+
+    // Bù suy hao năng lượng do lọc bandpass để tiếng lật trang, khóa & làn khói rõ nét tự nhiên
+    const midFreq = Math.sqrt(Math.max(100, freqFrom) * Math.max(80, freqTo));
+    const bpMakeup = Math.min(
+      4.6,
+      Math.max(1.6, Math.sqrt((c.sampleRate * 0.5 * Math.max(0.7, q)) / Math.max(220, midFreq)) * 0.82)
+    );
+    const peakGain = Math.min(2.4, Math.max(0.0002, vol * bpMakeup));
 
     const g = c.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.05, dur * 0.24));
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.gain.linearRampToValueAtTime(peakGain, t + Math.min(0.036, dur * 0.22));
+    g.gain.exponentialRampToValueAtTime(0.0002, t + dur);
 
     src.connect(filter);
     filter.connect(g);
-    g.connect(sfxBus);
+    g.connect(targetBus);
     src.start(t);
     src.stop(t + dur + 0.05);
   }
@@ -622,9 +818,9 @@ window.GiaiSound = (() => {
     chordIdx++;
 
     chord.forEach((f, i) => {
-      if (i < 3) tone(f * 0.5, 4.6, 0.02, "sine", i * 0.22);
+      if (i < 3) tone(f * 0.5, 4.6, 0.028, "sine", i * 0.22);
       if (Math.random() < 0.72) {
-        tone(f, 2.4, 0.024, "triangle", 0.35 + i * 0.55 + Math.random() * 0.35);
+        tone(f, 2.4, 0.034, "triangle", 0.35 + i * 0.55 + Math.random() * 0.35);
       }
     });
 
@@ -710,6 +906,7 @@ window.GiaiSound = (() => {
   });
 
   window.addEventListener("pagehide", () => {
+    resetDuck();
     if (bgAudio && !bgAudio.paused) {
       internalPause = true;
       cancelVolumeFade();
@@ -742,177 +939,355 @@ window.GiaiSound = (() => {
       return () => stateListeners.delete(fn);
     },
 
-    // Tiếng sột soạt giấy cotton nhẹ rõ khi lật từng trang sách
+    // Tiếng sột soạt giấy cotton chân thực, sắc rõ khi lật từng trang sách
     pageTurn() {
-      noiseBurst(0.38, 1350, 520, 1.2, 0.26, 0);
-      noiseBurst(0.24, 2600, 1050, 1.9, 0.14, 0.06);
+      if (!enabled) return;
+      duckBgm(0.86, 140, 420);
+      noiseBurst(0.38, 1450, 540, 1.2, 0.4, 0);
+      noiseBurst(0.24, 2900, 1150, 1.8, 0.28, 0.05);
     },
 
-    // Tiếng mở bìa sách cứng trang trọng, hòa mượt cùng giai.mp3
+    // Tiếng mở bìa sách cứng trang trọng, hòa âm Rê trưởng mượt cùng giai.mp3
     bookOpen() {
-      noiseBurst(0.52, 680, 260, 1.0, 0.3, 0);
-      noiseBurst(0.28, 2100, 920, 1.7, 0.12, 0.08);
-      chimeTone(293.66, 1.5, 0.11, 0.04);
-      chimeTone(440.0, 1.65, 0.1, 0.16);
-      chimeTone(587.33, 1.6, 0.08, 0.28);
+      if (!enabled) return;
+      duckBgm(0.68, 580, 920);
+      noiseBurst(0.5, 720, 270, 1.0, 0.46, 0);
+      noiseBurst(0.28, 2300, 960, 1.6, 0.26, 0.07);
+      chimeTone(293.66, 1.55, 0.24, 0.04);
+      chimeTone(440.0, 1.65, 0.23, 0.15);
+      chimeTone(587.33, 1.65, 0.22, 0.26);
+      chimeTone(739.99, 1.5, 0.18, 0.36);
     },
 
-    // Tiếng đóng bìa sách chắc chắn
+    // Tiếng đóng bìa sách chắc chắn, ấm trầm (gập trang cuối & khép bìa cứng)
     bookClose() {
-      noiseBurst(0.34, 360, 115, 0.9, 0.34, 0.06);
-      tone(146.83, 0.5, 0.15, "sine", 0.06, 0.01);
-      tone(220.0, 0.4, 0.07, "triangle", 0.08, 0.01);
+      if (!enabled) return;
+      duckBgm(0.72, 340, 680);
+      noiseBurst(0.28, 1280, 420, 1.2, 0.32, 0);
+      noiseBurst(0.34, 390, 115, 0.9, 0.50, 0.14);
+      tone(146.83, 0.56, 0.30, "sine", 0.14, 0.008, foleyBus);
+      tone(220.0, 0.44, 0.18, "triangle", 0.16, 0.008, sfxBus);
+      chimeTone(440.0, 0.72, 0.14, 0.22);
+    },
+
+    // Tiếng lướt gió celesta Rê trưởng khi camera bay 2 vòng quanh quyển sách 3D đóng
+    orbitWhoosh(loopIdx = 0) {
+      if (!enabled) return;
+      const isSecond = loopIdx >= 1;
+      duckBgm(isSecond ? 0.66 : 0.74, 720, 960);
+      noiseBurst(1.15, isSecond ? 420 : 320, isSecond ? 1480 : 1120, 0.95, 0.22, 0);
+      const notes = isSecond
+        ? [369.99, 440.0, 587.33, 739.99, 880.0]
+        : [293.66, 369.99, 440.0, 587.33];
+      notes.forEach((f, i) => {
+        chimeTone(f, 1.45, isSecond ? 0.17 : 0.15, 0.06 + i * 0.15);
+      });
+    },
+
+    // Tiếng rã hạt pha lê mượt như lụa khi Bìa Trước bắt đầu tan thành 13.500 chấm sáng
+    bookDissolveShimmer() {
+      if (!enabled) return;
+      duckBgm(0.64, 1200, 1150);
+      noiseBurst(1.05, 620, 2100, 1.05, 0.26, 0.02);
+      noiseBurst(1.45, 380, 1450, 0.95, 0.20, 0.38);
+      [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66].forEach((f, i) => {
+        chimeTone(f, 1.60, 0.19, 0.04 + i * 0.13);
+      });
+      tone(146.83, 2.25, 0.22, "sine", 0.22);
+      tone(220.0, 2.05, 0.16, "sine", 0.44);
     },
 
     // Tiếng phiếu giải mã giấy ngà trượt xuất hiện
     slipReveal() {
-      noiseBurst(0.26, 1850, 760, 1.5, 0.18, 0);
-      chimeTone(587.33, 0.58, 0.065, 0.05);
-      chimeTone(880.0, 0.64, 0.05, 0.13);
+      if (!enabled) return;
+      duckBgm(0.84, 180, 520);
+      noiseBurst(0.26, 2000, 820, 1.45, 0.34, 0);
+      chimeTone(587.33, 0.62, 0.2, 0.045);
+      chimeTone(880.0, 0.7, 0.18, 0.125);
     },
 
-    // Tiếng màn chuyển chương điện ảnh xuất hiện
+    // Tiếng màn chuyển chương điện ảnh xuất hiện (Rê trưởng ấm sáng)
     chapterReveal() {
-      noiseBurst(0.62, 520, 1400, 1.1, 0.1, 0);
-      chimeTone(293.66, 1.45, 0.09, 0.04);
-      chimeTone(440.0, 1.55, 0.085, 0.16);
-      chimeTone(659.25, 1.6, 0.075, 0.28);
+      if (!enabled) return;
+      duckBgm(0.7, 560, 920);
+      noiseBurst(0.64, 540, 1550, 1.1, 0.26, 0);
+      chimeTone(293.66, 1.5, 0.22, 0.04);
+      chimeTone(440.0, 1.6, 0.23, 0.15);
+      chimeTone(587.33, 1.65, 0.22, 0.26);
+      chimeTone(739.99, 1.6, 0.19, 0.37);
     },
 
-    // Tiếng gõ số & gạch triệt tiêu gọn nhẹ
+    // Tiếng gõ số & gạch triệt tiêu gọn nhẹ, chuẩn tông Rê trưởng
     keyTick() {
-      noiseBurst(0.03, 2500, 1450, 2.4, 0.08, 0);
-      tone(740 + Math.random() * 60, 0.07, 0.07, "triangle", 0, 0.006);
+      if (!enabled) return;
+      const f = tickSeq++ % 2 === 0 ? 739.99 : 880.0;
+      noiseBurst(0.032, 2600, 1450, 2.2, 0.26, 0);
+      tone(f, 0.08, 0.24, "triangle", 0, 0.005);
     },
 
-    // Tiếng báo mật mã chưa đúng / trang đang niêm phong
+    // Tiếng báo mật mã chưa đúng / trang đang niêm phong (gọn êm, không chói gắt)
     wrong() {
-      tone(195, 0.24, 0.12, "triangle", 0, 0.008);
-      tone(98, 0.2, 0.055, "sawtooth", 0, 0.01);
-      tone(164, 0.3, 0.11, "triangle", 0.095, 0.008);
+      if (!enabled) return;
+      duckBgm(0.84, 220, 480);
+      noiseBurst(0.07, 920, 380, 1.4, 0.24, 0);
+      tone(246.94, 0.22, 0.26, "triangle", 0, 0.008, foleyBus);
+      tone(123.47, 0.2, 0.15, "sine", 0, 0.01, foleyBus);
+      tone(196.0, 0.3, 0.25, "triangle", 0.095, 0.008, foleyBus);
     },
 
-    // Tiếng giải mã thành công + làn khói tan biến
+    // Tiếng giải mã thành công + làn khói tan biến (Rê trưởng bừng sáng)
     unlockSmoke() {
-      [440, 554.37, 659.25, 880].forEach((f, i) => {
-        chimeTone(f, 1.65, 0.11, i * 0.08);
+      if (!enabled) return;
+      duckBgm(0.64, 820, 1100);
+      [440.0, 587.33, 739.99, 880.0, 1174.66].forEach((f, i) => {
+        chimeTone(f, 1.75, 0.24, i * 0.075);
       });
-      noiseBurst(1.6, 920, 230, 0.85, 0.22, 0.22);
-      noiseBurst(0.85, 2500, 1050, 1.6, 0.08, 0.32);
+      noiseBurst(1.55, 1020, 250, 0.85, 0.36, 0.18);
+      noiseBurst(0.85, 2700, 1100, 1.5, 0.2, 0.28);
     },
 
-    // Tiếng chuyển khung & ảnh kỷ niệm xuất hiện (Chương 2)
+    // Tiếng chuyển khung & ảnh kỷ niệm xuất hiện (Chương 2 — nốt D5 chuẩn giọng giai.mp3)
     filmClick() {
-      noiseBurst(0.068, 2800, 1150, 2.3, 0.2, 0);
-      chimeTone(523.25, 0.78, 0.085, 0.04);
+      if (!enabled) return;
+      noiseBurst(0.068, 2900, 1200, 2.1, 0.36, 0);
+      chimeTone(587.33, 0.84, 0.26, 0.035);
     },
 
     // Tiếng lật photocard / thẻ kỷ niệm 3D
     cardFlip() {
-      noiseBurst(0.2, 2200, 800, 1.5, 0.22, 0);
-      chimeTone(659.25, 0.5, 0.085, 0.025);
+      if (!enabled) return;
+      duckBgm(0.82, 160, 460);
+      noiseBurst(0.2, 2300, 840, 1.45, 0.36, 0);
+      chimeTone(659.25, 0.48, 0.24, 0.02);
+      chimeTone(739.99, 0.56, 0.22, 0.065);
     },
 
-    // Tiếng mảnh ghép 3D bay khớp vào vị trí
+    // Tiếng mảnh ghép 3D bay khớp vào vị trí (lượng tử hóa theo ngũ cung Rê trưởng)
     puzzleSnap(progress = 0.5) {
-      const f = 520 + progress * 460 + (Math.random() - 0.5) * 40;
-      noiseBurst(0.038, 2600, 1400, 2.3, 0.09, 0);
-      chimeTone(f, 0.18, 0.08, 0.005);
+      if (!enabled) return;
+      const idx = Math.min(D_PENTA_HI.length - 1, Math.max(0, Math.round(progress * (D_PENTA_HI.length - 1))));
+      const f = D_PENTA_HI[idx];
+      noiseBurst(0.04, 2700, 1450, 2.1, 0.26, 0);
+      chimeTone(f, 0.22, 0.25, 0.004);
     },
 
-    // Hợp âm hoàn tất bức tranh 3D
+    // Hợp âm hoàn tất bức tranh 3D (Rê trưởng 9 rực rỡ)
     puzzleComplete() {
-      [392, 493.88, 587.33, 783.99, 987.77].forEach((f, i) => {
-        chimeTone(f, 2.0, 0.11, i * 0.09);
+      if (!enabled) return;
+      duckBgm(0.64, 720, 1050);
+      [440.0, 587.33, 659.25, 739.99, 880.0, 1174.66].forEach((f, i) => {
+        chimeTone(f, 2.05, 0.24, i * 0.082);
       });
-      noiseBurst(0.65, 3000, 1350, 1.7, 0.07, 0.12);
+      noiseBurst(0.65, 3200, 1400, 1.55, 0.22, 0.1);
     },
 
-    // Tiếng xoay bánh răng ổ khóa số 333
-    dialTick() {
-      noiseBurst(0.028, 3100, 1700, 2.5, 0.11, 0);
-      tone(980 + Math.random() * 140, 0.05, 0.065, "triangle", 0, 0.004);
+    // Tiếng xoay bánh răng đồng ổ khóa số 333 (thay đổi sắc thái đầm & khô sắc hơn khi quay chậm)
+    dialTick(speedNorm = 1, wheelIdx = 0) {
+      if (!enabled) return;
+      const slow = speedNorm < 0.55;
+      if (slow) {
+        const deepNotes = [440.0, 493.88, 587.33];
+        const f = deepNotes[(dialSeq++ + wheelIdx) % deepNotes.length];
+        noiseBurst(0.036, 1750, 3200, 2.8, 0.36, 0);
+        tone(220.0, 0.048, 0.14, "triangle", 0, 0.003);
+        tone(f, 0.075, 0.22, "triangle", 0.004, 0.004);
+      } else {
+        const pings = [880.0, 987.77, 1174.66];
+        const f = pings[dialSeq++ % pings.length];
+        noiseBurst(0.028, 3200, 1750, 2.3, 0.28, 0);
+        tone(f, 0.058, 0.19, "triangle", 0, 0.004);
+      }
     },
 
-    // Tiếng chốt khớp từng con số trên ổ khóa
+    // Tiếng chốt khớp tăng tiến 3 tầng cho từng số 3-3-3 (D5 -> F#5 -> A5 + bi khóa sập "khục")
     dialLock(index) {
-      const notes = [523.25, 659.25, 783.99];
-      const f = notes[index % 3];
-      noiseBurst(0.042, 2300, 4000, 3.0, 0.16, 0);
-      tone(f, 0.98, 0.13, "triangle", 0.01, 0.008);
-      tone(f * 1.5, 0.78, 0.07, "sine", 0.03, 0.01);
-      tone(f * 2, 0.68, 0.04, "sine", 0.045, 0.01);
+      if (!enabled) return;
+      const idx = Math.abs(index || 0) % 3;
+      const notes = [587.33, 739.99, 880.0];
+      const f = notes[idx];
+      if (idx === 0) {
+        duckBgm(0.84, 200, 480);
+        noiseBurst(0.046, 2100, 3900, 2.6, 0.34, 0);
+        tone(f, 0.92, 0.25, "triangle", 0.006, 0.005);
+        tone(f * 1.5, 0.70, 0.13, "sine", 0.022, 0.008);
+      } else if (idx === 1) {
+        duckBgm(0.72, 300, 560);
+        noiseBurst(0.052, 2350, 4400, 2.7, 0.38, 0);
+        tone(f, 1.05, 0.27, "triangle", 0.006, 0.005);
+        tone(f * 1.5, 0.84, 0.16, "sine", 0.022, 0.008);
+        chimeTone(f * 2, 0.65, 0.12, 0.032);
+      } else {
+        // Số 3 cuối: hạ sâu nhạc nền tạo khoảng lặng nín thở + tiếng bi khóa sập gọn trong thân khóa
+        duckBgm(0.46, 780, 920);
+        noiseBurst(0.062, 1400, 3600, 2.9, 0.44, 0);
+        tone(146.83, 0.28, 0.24, "sine", 0, 0.004);
+        tone(f, 1.35, 0.30, "triangle", 0.008, 0.005);
+        tone(f * 1.5, 1.15, 0.18, "sine", 0.024, 0.008);
+        chimeTone(f * 2, 0.95, 0.15, 0.038);
+      }
     },
 
-    // Tiếng giấy nâng nhẹ & dòng hợp âm celesta khi trang sách tan thành bụi vàng
+    // Tiếng giấy nâng nhẹ & dòng hợp âm celesta Rê trưởng khi trang sách tan thành bụi vàng
     finaleWindup() {
-      const shimmer = [293.66, 329.63, 440.0, 493.88, 587.33, 659.25, 739.99, 880.0];
-      noiseBurst(0.9, 460, 1550, 1.0, 0.15, 0.03);
-      noiseBurst(1.45, 320, 1180, 0.9, 0.12, 0.5);
+      if (!enabled) return;
+      duckBgm(0.68, 1250, 1100);
+      const shimmer = [293.66, 329.63, 369.99, 440.0, 587.33, 659.25, 739.99, 880.0];
+      noiseBurst(0.95, 500, 1700, 1.0, 0.3, 0.03);
+      noiseBurst(1.45, 340, 1250, 0.9, 0.25, 0.45);
       shimmer.forEach((f, i) => {
-        const d = 0.08 + i * 0.165;
-        chimeTone(f, 1.4, 0.075, d);
+        const d = 0.08 + i * 0.16;
+        chimeTone(f, 1.48, 0.19, d);
       });
-      tone(146.83, 2.3, 0.1, "sine", 0.42);
-      tone(220.0, 2.1, 0.075, "sine", 0.68);
+      tone(146.83, 2.35, 0.24, "sine", 0.4);
+      tone(220.0, 2.15, 0.18, "sine", 0.66);
     },
 
     // Hợp âm & chuông cao khi đường viền vàng hội tụ thành chiếc rương hoa hạnh nhân
     chestReveal() {
-      tone(146.83, 2.6, 0.13, "sine", 0);
-      tone(220.0, 2.4, 0.1, "sine", 0.05);
-      noiseBurst(0.95, 360, 980, 1.1, 0.11, 0.06);
+      if (!enabled) return;
+      duckBgm(0.66, 760, 1050);
+      tone(146.83, 2.65, 0.28, "sine", 0);
+      tone(220.0, 2.45, 0.22, "sine", 0.05);
+      noiseBurst(0.95, 400, 1100, 1.05, 0.26, 0.05);
       [587.33, 739.99, 880.0, 1174.66].forEach((f, i) => {
-        chimeTone(f, 1.9, 0.1, 0.15 + i * 0.09);
+        chimeTone(f, 1.95, 0.24, 0.14 + i * 0.085);
       });
     },
 
-    // Hai tiếng lẫy bấm + bật gọng khóa kép và làn sáng mở nắp rương ấm áp
+    // Nấc 1: chạm thử lực lên nút bấm xanh bên hông
+    latchTouch() {
+      if (!enabled) return;
+      duckBgm(0.42, 420, 620);
+      noiseBurst(0.026, 2100, 3600, 2.8, 0.24, 0);
+      tone(369.99, 0.055, 0.13, "triangle", 0, 0.003);
+    },
+
+    // Nấc 2: ấn lún sâu kịch đáy nút bấm xanh + hạ sâu nhạc nền chuẩn bị cho khoảng lặng nín thở
+    latchPress() {
+      if (!enabled) return;
+      duckBgm(0.30, 1020, 880);
+      noiseBurst(0.048, 1450, 2950, 2.6, 0.44, 0);
+      tone(293.66, 0.12, 0.26, "triangle", 0, 0.004);
+      tone(880.0, 0.08, 0.16, "triangle", 0.02, 0.004);
+    },
+
+    // Âm nền trầm treo & nhịp tim đôi rất êm trong lúc giữ nén lò xo chờ bật khóa
+    suspenseHold() {
+      if (!enabled) return;
+      duckBgm(0.28, 920, 760);
+      tone(146.83, 0.72, 0.19, "sine", 0.02, 0.16);
+      tone(220.0, 0.68, 0.11, "sine", 0.06, 0.18);
+      tone(73.42, 0.15, 0.26, "sine", 0.10, 0.014);
+      tone(73.42, 0.18, 0.21, "sine", 0.30, 0.014);
+      noiseBurst(0.18, 2400, 3900, 4.2, 0.09, 0.22);
+    },
+
+    // Đúng mili-giây lò xo bật tung gọng khóa: "TÁCH — KENG!" sắc lạnh (chưa đổ nhạc kết ngay!)
+    shackleSpringPop() {
+      if (!enabled) return;
+      duckBgm(0.56, 480, 920);
+      noiseBurst(0.052, 2400, 4900, 2.8, 0.50, 0);
+      tone(1174.66, 0.14, 0.28, "triangle", 0.004, 0.003);
+      noiseBurst(0.092, 1400, 3100, 2.1, 0.34, 0.048);
+      chimeTone(1760.0, 0.36, 0.28, 0.016);
+      chimeTone(1174.66, 0.42, 0.20, 0.065);
+    },
+
+    // Tiếng ổ khóa chạm nhẹ lên mặt bàn gỗ khi tháo ra đặt cạnh rương
+    lockPlace() {
+      if (!enabled) return;
+      noiseBurst(0.038, 480, 1180, 1.9, 0.28, 0);
+      tone(196.0, 0.075, 0.18, "sine", 0, 0.003);
+      chimeTone(1318.51, 0.15, 0.09, 0.032);
+    },
+
+    // Tiếng gạt ngửa chốt mây 3 thùy mạ chrome thoát khỏi khoen bạc
+    haspFlip() {
+      if (!enabled) return;
+      duckBgm(0.68, 220, 480);
+      noiseBurst(0.055, 2800, 5200, 2.5, 0.36, 0);
+      tone(587.33, 0.12, 0.17, "triangle", 0.006, 0.004);
+      chimeTone(1174.66, 0.28, 0.22, 0.014);
+    },
+
+    // Khe nắp rương hé nhẹ 8.5° rò rỉ ánh sáng vàng ấm (dẫn nhịp trước khi bung rộng)
+    lidCrackReveal() {
+      if (!enabled) return;
+      duckBgm(0.50, 760, 920);
+      noiseBurst(0.46, 320, 1120, 1.4, 0.22, 0.02);
+      [293.66, 440.0, 587.33, 880.0].forEach((f, i) => {
+        chimeTone(f, 1.35, 0.16, 0.04 + i * 0.11);
+      });
+    },
+
+    // Khoảnh khắc nắp Hoa Hạnh Nhân bung rộng 45°: hợp âm Rê trưởng 9 vỡ òa rực rỡ
+    chestBloomChord() {
+      if (!enabled) return;
+      duckBgm(0.60, 1300, 1500);
+      noiseBurst(0.85, 290, 1050, 1.1, 0.26, 0.02);
+      tone(146.83, 2.9, 0.26, "sine", 0);
+      [293.66, 369.99, 440.0, 587.33, 739.99, 880.0, 1174.66, 1318.51].forEach((f, i) => {
+        if (i < 2) tone(f, 2.55, 0.23, "sine", 0.06 + i * 0.06);
+        else chimeTone(f, 2.65, 0.24, 0.06 + i * 0.065);
+      });
+    },
+
+    // Giữ tương thích cho nhánh dự phòng SVG nếu trình duyệt không bật WebGL
     padlockOpen() {
-      noiseBurst(0.042, 1350, 2600, 2.8, 0.19, 0);
-      tone(987.77, 0.1, 0.09, "triangle", 0.005, 0.005);
-      noiseBurst(0.064, 2100, 4000, 3.0, 0.24, 0.11);
-      chimeTone(1479.98, 0.2, 0.12, 0.115);
-      noiseBurst(0.13, 900, 2200, 1.7, 0.12, 0.18);
-      noiseBurst(0.7, 260, 880, 1.15, 0.11, 0.26);
-      [293.66, 369.99, 440.0, 587.33, 659.25, 880.0].forEach((f, i) => {
-        if (i < 2) tone(f, 2.25, 0.11, "sine", 0.22 + i * 0.06);
-        else chimeTone(f, 2.2, 0.11, 0.22 + i * 0.06);
+      if (!enabled) return;
+      duckBgm(0.6, 1200, 1200);
+      noiseBurst(0.044, 1450, 2800, 2.5, 0.38, 0);
+      tone(987.77, 0.11, 0.22, "triangle", 0.005, 0.004);
+      noiseBurst(0.068, 2200, 4200, 2.7, 0.44, 0.11);
+      chimeTone(1479.98, 0.24, 0.26, 0.115);
+      noiseBurst(0.14, 960, 2400, 1.6, 0.26, 0.18);
+      noiseBurst(0.75, 290, 960, 1.1, 0.26, 0.25);
+      [293.66, 369.99, 440.0, 587.33, 739.99, 880.0, 1174.66].forEach((f, i) => {
+        if (i < 2) tone(f, 2.35, 0.23, "sine", 0.22 + i * 0.055);
+        else chimeTone(f, 2.3, 0.23, 0.22 + i * 0.055);
       });
     },
 
     finaleChord() {
-      [293.66, 369.99, 440, 587.33, 739.99, 880].forEach((f, i) => {
-        chimeTone(f, 3.2, 0.12, i * 0.1);
+      if (!enabled) return;
+      duckBgm(0.62, 1100, 1400);
+      [293.66, 369.99, 440.0, 587.33, 739.99, 880.0, 1174.66].forEach((f, i) => {
+        chimeTone(f, 3.2, 0.24, i * 0.095);
       });
     },
 
-    // Nốt hộp nhạc nhẹ rõ theo từng chữ cái hiện số quy ước (âm giai ngũ cung)
+    // Nốt hộp nhạc sắc rõ theo từng chữ cái hiện số quy ước (ngũ cung Rê trưởng)
     letterPop(idx = 0) {
-      const scale = [392.0, 440.0, 493.88, 587.33, 659.25, 783.99, 880.0, 987.77];
-      const f = scale[idx % scale.length];
-      chimeTone(f, 0.26, 0.075, 0);
+      if (!enabled) return;
+      const f = D_PENTA[Math.abs(idx) % D_PENTA.length];
+      noiseBurst(0.025, 2600, 1500, 2.2, 0.17, 0);
+      chimeTone(f, 0.3, 0.25, 0);
     },
 
-    // Tiếng cộng dồn tổng nhẹ rõ
+    // Tiếng cộng dồn tổng nhẹ rõ (lượng tử hóa theo ngũ cung Rê trưởng)
     sumTick(progress = 0.5) {
-      const f = 460 + progress * 380;
-      chimeTone(f, 0.13, 0.06, 0);
+      if (!enabled) return;
+      const idx = Math.min(D_PENTA.length - 2, Math.max(0, Math.round(progress * (D_PENTA.length - 2))));
+      const f = D_PENTA[idx];
+      chimeTone(f, 0.16, 0.22, 0);
     },
 
-    // Tiếng chốt mỗi bước suy luận toán học & xuất hiện dòng giải
+    // Tiếng chốt mỗi bước suy luận toán học & xuất hiện dòng giải (thuần Rê trưởng)
     stepChime(step = 0) {
-      const base = [440, 523.25, 587.33, 659.25][step % 4];
-      chimeTone(base, 0.68, 0.1, 0);
-      tone(base * 1.5, 0.58, 0.06, "sine", 0.045, 0.01);
+      if (!enabled) return;
+      const base = [440.0, 587.33, 659.25, 739.99][Math.abs(step) % 4];
+      chimeTone(base, 0.76, 0.27, 0);
+      tone(base * 1.5, 0.64, 0.17, "sine", 0.042, 0.008);
     },
 
-    // Hợp âm bừng sáng khi lộ đáp án 1512 / 15129
+    // Hợp âm bừng sáng khi lộ đáp án 1512 / 15129 (Rê trưởng rạng rỡ)
     clueReveal() {
-      [440, 554.37, 659.25, 880, 1108.73].forEach((f, i) => {
-        chimeTone(f, 1.95, 0.11, i * 0.075);
+      if (!enabled) return;
+      duckBgm(0.64, 780, 1080);
+      [440.0, 587.33, 739.99, 880.0, 1174.66].forEach((f, i) => {
+        chimeTone(f, 2.0, 0.25, i * 0.072);
       });
-      noiseBurst(0.55, 3400, 1500, 1.7, 0.07, 0.08);
+      noiseBurst(0.58, 3400, 1500, 1.55, 0.22, 0.07);
     },
   };
 })();

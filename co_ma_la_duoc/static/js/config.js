@@ -4,8 +4,8 @@ window.CMLD_CONFIG = {
   sound: {
     enabled: true,
     music: "/static/audio/comaladuoc.mp3",
-    musicVolume: 0.72,
-    masterVolume: 0.68,
+    musicVolume: 0.54,    // nhạc nền ấm áp vừa vặn để hiệu ứng nổi rõ hài hòa
+    masterVolume: 1.0,    // giữ đủ lực đầu ra cho SFX qua Compressor + Safety Limiter
     ambient: false,       // tắt hộp nhạc tổng hợp nền khi đã có file nhạc mp3
     ambientVolume: 0.16,
     sfxVolume: 1.0        // hiệu ứng nút bấm, lật thẻ 3D, 80 mảnh ghép, vẽ bánh & gõ chữ

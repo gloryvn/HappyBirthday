@@ -13,7 +13,7 @@
   <link rel="preload" as="image" href="{{ assets.coverBack }}">
   <link rel="stylesheet" href="{{ url_for('giai.static', filename='css/tokens.css') }}">
   <link rel="stylesheet" href="{{ url_for('giai.static', filename='css/style.css', v='20261127b') }}">
-  <link rel="stylesheet" href="{{ url_for('giai.static', filename='css/scenes.css') }}">
+  <link rel="stylesheet" href="{{ url_for('giai.static', filename='css/scenes.css', v='20261128d') }}">
   <link rel="stylesheet" href="{{ url_for('giai.static', filename='css/solutions.css') }}">
 </head>
 <body>
@@ -196,12 +196,24 @@
     aria-hidden="true"
   ></audio>
 
-  <script>window.GIAI_ASSETS = {{ assets | tojson }};</script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "{{ url_for('giai.static', filename='js/vendor/three.module.min.js') }}"
+      }
+    }
+  </script>
+  <script>
+    window.GIAI_ASSETS = {{ assets | tojson }};
+    if (!window.GIAI_ASSETS.finale3dModule) {
+      window.GIAI_ASSETS.finale3dModule = "{{ url_for('giai.static', filename='js/3d/finaleStage.js', v='20261128b') }}";
+    }
+  </script>
   <script src="{{ url_for('giai.static', filename='js/config.js') }}"></script>
-  <script src="{{ url_for('giai.static', filename='js/sound.js', v='20261127b') }}"></script>
+  <script src="{{ url_for('giai.static', filename='js/sound.js', v='20261128e') }}"></script>
   <script src="{{ url_for('giai.static', filename='js/fx.js') }}"></script>
   <script src="{{ url_for('giai.static', filename='js/solutions.js') }}"></script>
-  <script src="{{ url_for('giai.static', filename='js/scenes.js') }}"></script>
-  <script src="{{ url_for('giai.static', filename='js/main.js', v='20261127c') }}"></script>
+  <script src="{{ url_for('giai.static', filename='js/scenes.js', v='20261128b') }}"></script>
+  <script src="{{ url_for('giai.static', filename='js/main.js', v='20261128f') }}"></script>
 </body>
 </html>

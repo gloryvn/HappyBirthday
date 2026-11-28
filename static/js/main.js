@@ -57,7 +57,10 @@ $('#revealBtn').onclick = () => {
   w(850).then(() => FX.type($('#heroT'), 'Happy Birthday, ' + CONFIG.name + '!', 65));
 };
 
-$('#scrollBtn').onclick = () => $('#gal').scrollIntoView({ behavior: 'smooth' });
+$('#scrollBtn').onclick = () => {
+  Sound.blip && Sound.blip(2);
+  $('#gal').scrollIntoView({ behavior: 'smooth' });
+};
 
 function openEnvelope() {
   const env = $('#env');

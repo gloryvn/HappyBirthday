@@ -1,10 +1,11 @@
 /* ==========================================================================
    /happybirthdaymain — Hệ thống âm thanh chuẩn Media Playback:
-   - Nhạc nền: HTML5 <audio autoplay loop> (happybirthdaymain.mp3), cấu hình
-     navigator.audioSession.type = "playback" + MediaSession API để vượt chế
-     độ im lặng trên điện thoại và tự động phát ngay khi truy cập trang.
-   - Hiệu ứng tương tác (SFX): Web Audio tổng hợp giọng Đô trưởng (C Major)
-     qua bộ lọc Presence + Compressor mềm, rõ nét hài hòa với nhạc nền.
+   - Nhạc nền: HTML5 <audio autoplay loop> (happybirthdaymain.mp3 — giọng Đô trưởng),
+     cấu hình navigator.audioSession.type = "playback" + MediaSession API để vượt
+     chế độ im lặng trên điện thoại và tự động phát ngay khi truy cập trang.
+   - Hiệu ứng tương tác (SFX): Web Audio hòa âm ngũ cung Đô trưởng (C Major) tách
+     2 bus (melodic + foley), EQ khoang tần số 2.5 kHz, phòng vang đồng nhịp 81 BPM,
+     Compressor + Safety Limiter và cơ chế ducking nhạc nền êm ái theo từng khoảnh khắc.
    ========================================================================== */
 const Sound = (() => {
   "use strict";
@@ -37,16 +38,18 @@ const Sound = (() => {
 
   function targetBgmVol() {
     const v = getCfg().musicVolume;
-    return typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0.05, v)) : 0.72;
+    return typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0.05, v)) : 0.54;
   }
 
   function targetSfxVol() {
     const v = getCfg().sfxVolume;
-    return typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0.1, v)) : 0.68;
+    return typeof v === "number" && Number.isFinite(v) ? Math.min(1.5, Math.max(0.1, v)) : 1.0;
   }
 
   let ctx = null;
   let sfxBus = null;
+  let foleyBus = null;
+  let sfxDrive = null;
   let master = null;
   let noiseBuf = null;
 
@@ -64,10 +67,26 @@ const Sound = (() => {
   let mp3Failed = false;
   let fadeRaf = 0;
 
+  // Quản lý âm lượng BGM 2 lớp: baseBgmVol (fade vào/ra) × duckFactor (nhường không gian mượt cho SFX)
+  let baseBgmVol = targetBgmVol();
+  let duckFactor = 1;
+  let duckTarget = 1;
+  let duckHoldUntil = 0;
+  let duckReleaseMs = 680;
+  let duckRaf = 0;
+  let duckLastTs = 0;
+
   let procedural = false;
   let procTimer = 0;
   let bar = 0;
   let nextBar = 0;
+
+  function effectiveSfxDrive() {
+    const base = targetSfxVol();
+    // Trên iOS, <audio>.volume bị khóa cứng ở 1.0 (lớn hơn ~5.3dB so với Desktop 0.54)
+    // nên cộng bù lực vào trước Limiter để SFX vẫn sắc nét cân bằng mà tuyệt đối không vỡ tiếng.
+    return isVolumeWritable ? base : Math.min(1.65, base * 1.42);
+  }
 
   /* ------------------------------------------------------------------------
      Cấu hình luồng âm thanh Media Playback (vượt chế độ im lặng trên iPhone)
@@ -161,12 +180,73 @@ const Sound = (() => {
   }
 
   /* ------------------------------------------------------------------------
-     Điều chỉnh âm lượng êm ái trên Desktop & Android (iOS dùng âm lượng cứng)
+     Điều chỉnh âm lượng êm ái & Ducking theo từng hiệu ứng (Desktop & Android)
      ------------------------------------------------------------------------ */
   function cancelVolumeFade() {
     if (fadeRaf) {
       cancelAnimationFrame(fadeRaf);
       fadeRaf = 0;
+    }
+  }
+
+  function applyBgmVolume() {
+    if (!bgAudio || !isVolumeWritable) return;
+    const v = Math.min(1, Math.max(0, baseBgmVol * duckFactor));
+    try {
+      bgAudio.volume = v;
+    } catch (_) {}
+  }
+
+  function resetDuck() {
+    if (duckRaf) {
+      cancelAnimationFrame(duckRaf);
+      duckRaf = 0;
+    }
+    duckFactor = 1;
+    duckTarget = 1;
+    duckHoldUntil = 0;
+    duckReleaseMs = 680;
+    duckLastTs = 0;
+  }
+
+  function duckBgm(depth = 0.72, holdMs = 260, releaseMs = 720) {
+    if (!enabled || userMuted || !bgAudio || bgAudio.paused || !isVolumeWritable) return;
+    const clamped = Math.min(1, Math.max(0.45, depth));
+    const now = performance.now();
+    duckTarget = Math.min(duckTarget, clamped);
+    duckHoldUntil = Math.max(duckHoldUntil, now + Math.max(40, holdMs));
+    duckReleaseMs = Math.max(duckReleaseMs, Math.max(240, releaseMs));
+
+    if (!duckRaf) {
+      duckLastTs = now;
+      const step = (ts) => {
+        const dt = Math.min(60, Math.max(4, ts - duckLastTs));
+        duckLastTs = ts;
+        if (!bgAudio || !enabled || userMuted) {
+          duckRaf = 0;
+          return;
+        }
+        if (ts < duckHoldUntil) {
+          const kAtk = 1 - Math.exp(-dt / 42);
+          duckFactor += (duckTarget - duckFactor) * kAtk;
+        } else {
+          duckTarget = 1;
+          const tau = Math.max(150, duckReleaseMs * 0.42);
+          const kRel = 1 - Math.exp(-dt / tau);
+          duckFactor += (1 - duckFactor) * kRel;
+        }
+        applyBgmVolume();
+        if (ts >= duckHoldUntil && Math.abs(1 - duckFactor) < 0.003) {
+          duckFactor = 1;
+          duckTarget = 1;
+          duckReleaseMs = 680;
+          applyBgmVolume();
+          duckRaf = 0;
+          return;
+        }
+        duckRaf = requestAnimationFrame(step);
+      };
+      duckRaf = requestAnimationFrame(step);
     }
   }
 
@@ -186,27 +266,26 @@ const Sound = (() => {
 
   function fadeBgmVolume(targetVol, durMs, onDone) {
     cancelVolumeFade();
+    const clampedTarget = Math.min(1, Math.max(0, targetVol));
     if (!bgAudio) {
+      baseBgmVol = clampedTarget;
       if (onDone) onDone();
       return;
     }
-    const clampedTarget = Math.min(1, Math.max(0, targetVol));
     if (!isVolumeWritable || durMs <= 16) {
-      try {
-        bgAudio.volume = clampedTarget;
-      } catch (_) {}
+      baseBgmVol = clampedTarget;
+      applyBgmVolume();
       if (onDone) onDone();
       return;
     }
 
-    const fromVol = bgAudio.volume;
+    const fromVol = baseBgmVol;
     const start = performance.now();
     function step(now) {
       const p = Math.min(1, (now - start) / durMs);
       const eased = 1 - Math.pow(1 - p, 2);
-      try {
-        bgAudio.volume = Math.min(1, Math.max(0, fromVol + (clampedTarget - fromVol) * eased));
-      } catch (_) {}
+      baseBgmVol = Math.min(1, Math.max(0, fromVol + (clampedTarget - fromVol) * eased));
+      applyBgmVolume();
       if (p < 1) {
         fadeRaf = requestAnimationFrame(step);
       } else {
@@ -255,11 +334,9 @@ const Sound = (() => {
 
     bgAudio = el;
     isVolumeWritable = detectWritableVolume(bgAudio);
-    if (isVolumeWritable) {
-      try {
-        bgAudio.volume = targetBgmVol();
-      } catch (_) {}
-    }
+    baseBgmVol = targetBgmVol();
+    applyBgmVolume();
+    syncMasterGain();
 
     bgAudio.addEventListener("loadedmetadata", () => {
       if (!bgAudio.paused) syncMediaSession(true);
@@ -280,9 +357,8 @@ const Sound = (() => {
       autoplayBlocked = false;
       removeGestureUnlockListeners();
       if (isVolumeWritable && !fadeRaf) {
-        try {
-          bgAudio.volume = targetBgmVol();
-        } catch (_) {}
+        baseBgmVol = targetBgmVol();
+        applyBgmVolume();
       }
       syncMediaSession(true);
       syncUI();
@@ -291,6 +367,7 @@ const Sound = (() => {
     bgAudio.addEventListener("pause", () => {
       playInFlight = false;
       if (bgAudio.ended) return;
+      resetDuck();
       syncMediaSession(false);
 
       if (hasPlayedOnce && !internalPause && document.visibilityState === "visible" && enabled && !autoplayBlocked) {
@@ -350,9 +427,8 @@ const Sound = (() => {
     internalPause = false;
     el.muted = false;
     if (isVolumeWritable) {
-      try {
-        el.volume = fadeInMs > 0 ? vol * 0.65 : vol;
-      } catch (_) {}
+      baseBgmVol = fadeInMs > 0 ? vol * 0.65 : vol;
+      applyBgmVolume();
     }
 
     playInFlight = true;
@@ -377,9 +453,8 @@ const Sound = (() => {
           if (isVolumeWritable) {
             if (fadeInMs > 0) fadeBgmVolume(vol, fadeInMs);
             else {
-              try {
-                el.volume = vol;
-              } catch (_) {}
+              baseBgmVol = vol;
+              applyBgmVolume();
             }
           }
           syncMediaSession(true);
@@ -400,9 +475,8 @@ const Sound = (() => {
       if (isVolumeWritable) {
         if (fadeInMs > 0) fadeBgmVolume(vol, fadeInMs);
         else {
-          try {
-            el.volume = vol;
-          } catch (_) {}
+          baseBgmVol = vol;
+          applyBgmVolume();
         }
       }
       syncMediaSession(true);
@@ -414,11 +488,13 @@ const Sound = (() => {
     if (!bgAudio) return;
     playInFlight = false;
     if (bgAudio.paused) {
+      resetDuck();
       syncMediaSession(false);
       return;
     }
     const doPause = () => {
       if (enabled && !userMuted) return;
+      resetDuck();
       internalPause = true;
       try {
         bgAudio.pause();
@@ -463,12 +539,43 @@ const Sound = (() => {
 
   /* ------------------------------------------------------------------------
      Web Audio API cho hiệu ứng tương tác (SFX) + dự phòng khi thiếu MP3
-     Đường tín hiệu: sfxBus -> Presence High-Shelf (+1.8dB @ 2.6kHz) -> Compressor -> master
+     Đường tín hiệu:
+       sfxBus (melodic) + foleyBus (tactile)
+       -> Phòng vang ấm (HPF 280Hz -> Delay 0.24s/0.37s -> LPF 2.7kHz)
+       -> EQ khoang tần số (-1.8dB @ 360Hz, +3.2dB @ 2.5kHz, -2dB @ 7.2kHz)
+       -> sfxDrive (bù lực trên iOS) -> Glue Compressor -> Safety Limiter -> master
      ------------------------------------------------------------------------ */
   function syncMasterGain() {
-    if (master && ctx) {
-      master.gain.setTargetAtTime(enabled ? targetSfxVol() : 0.0001, ctx.currentTime, 0.06);
+    if (!ctx) return;
+    if (sfxDrive) {
+      sfxDrive.gain.setTargetAtTime(effectiveSfxDrive(), ctx.currentTime, 0.04);
     }
+    if (master) {
+      master.gain.setTargetAtTime(enabled ? 1.0 : 0.0001, ctx.currentTime, 0.05);
+    }
+  }
+
+  function buildNoiseBuffer(c) {
+    const len = Math.floor(c.sampleRate * 1.5);
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const ch = buf.getChannelData(0);
+    // Pha 60% nhiễu trắng + 40% nhiễu hồng mềm cho tiếng giấy & gió tự nhiên, giàu chi tiết dải cao
+    let b0 = 0, b1 = 0, b2 = 0;
+    let peak = 0.001;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + w * 0.029;
+      b1 = 0.985 * b1 + w * 0.032;
+      b2 = 0.950 * b2 + w * 0.048;
+      const pink = (b0 + b1 + b2 + w * 0.18) * 1.35;
+      const sample = w * 0.6 + pink * 0.4;
+      ch[i] = sample;
+      const a = Math.abs(sample);
+      if (a > peak) peak = a;
+    }
+    const norm = 0.92 / peak;
+    for (let i = 0; i < len; i++) ch[i] *= norm;
+    return buf;
   }
 
   function ensureContext() {
@@ -486,98 +593,163 @@ const Sound = (() => {
       sfxBus = ctx.createGain();
       sfxBus.gain.value = 1.0;
 
-      // Vang nhẹ ấm áp hòa cùng không khí phòng giấy lãng mạn
-      const dly = ctx.createDelay(1.2);
-      dly.delayTime.value = 0.34;
+      foleyBus = ctx.createGain();
+      foleyBus.gain.value = 1.15;
+
+      // Không gian vang ấm đồng bộ không khí bài hát (lọc trầm 280Hz để không đục dải bass nhạc nền)
+      const revIn = ctx.createBiquadFilter();
+      revIn.type = "highpass";
+      revIn.frequency.value = 280;
+
+      const d1 = ctx.createDelay(1.2);
+      const d2 = ctx.createDelay(1.2);
+      d1.delayTime.value = 0.24;
+      d2.delayTime.value = 0.37;
+
       const damp = ctx.createBiquadFilter();
       damp.type = "lowpass";
-      damp.frequency.value = 2300;
+      damp.frequency.value = 2700;
+
       const fb = ctx.createGain();
-      fb.gain.value = 0.24;
+      fb.gain.value = 0.22;
+
       const wet = ctx.createGain();
-      wet.gain.value = 0.26;
-      dly.connect(damp);
-      damp.connect(fb);
-      fb.connect(dly);
+      wet.gain.value = 0.23;
+
+      const foleyWet = ctx.createGain();
+      foleyWet.gain.value = 0.08;
+
+      revIn.connect(d1);
+      d1.connect(damp);
+      damp.connect(d2);
+      d2.connect(fb);
+      fb.connect(d1);
       damp.connect(wet);
+      d2.connect(wet);
+
+      // Tách dải tần thông minh khỏi nền nhạc ấm (giảm nhẹ vùng 360Hz, làm sáng rõ dải 2.5kHz, mượt >7.2kHz)
+      const antiMud = ctx.createBiquadFilter();
+      antiMud.type = "peaking";
+      antiMud.frequency.value = 360;
+      antiMud.Q.value = 0.9;
+      antiMud.gain.value = -1.8;
 
       const presence = ctx.createBiquadFilter();
-      presence.type = "highshelf";
-      presence.frequency.value = 2600;
-      presence.gain.value = 1.8;
+      presence.type = "peaking";
+      presence.frequency.value = 2500;
+      presence.Q.value = 0.85;
+      presence.gain.value = 3.2;
 
-      let outNode = presence;
+      const airSmooth = ctx.createBiquadFilter();
+      airSmooth.type = "highshelf";
+      airSmooth.frequency.value = 7200;
+      airSmooth.gain.value = -2.0;
+
+      sfxDrive = ctx.createGain();
+      sfxDrive.gain.value = effectiveSfxDrive();
+
+      sfxBus.connect(antiMud);
+      sfxBus.connect(revIn);
+      foleyBus.connect(antiMud);
+      foleyBus.connect(foleyWet);
+      foleyWet.connect(revIn);
+      wet.connect(antiMud);
+
+      antiMud.connect(presence);
+      presence.connect(airSmooth);
+      airSmooth.connect(sfxDrive);
+
+      let outNode = sfxDrive;
       if (typeof ctx.createDynamicsCompressor === "function") {
-        const comp = ctx.createDynamicsCompressor();
-        comp.threshold.value = -12;
-        comp.knee.value = 16;
-        comp.ratio.value = 4;
-        comp.attack.value = 0.005;
-        comp.release.value = 0.14;
-        presence.connect(comp);
-        outNode = comp;
+        const glue = ctx.createDynamicsCompressor();
+        glue.threshold.value = -14;
+        glue.knee.value = 14;
+        glue.ratio.value = 2.6;
+        glue.attack.value = 0.005;
+        glue.release.value = 0.14;
+
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.value = -1.8;
+        limiter.knee.value = 4;
+        limiter.ratio.value = 16;
+        limiter.attack.value = 0.002;
+        limiter.release.value = 0.07;
+
+        sfxDrive.connect(glue);
+        glue.connect(limiter);
+        outNode = limiter;
       }
 
       master = ctx.createGain();
-      master.gain.value = targetSfxVol();
+      master.gain.value = enabled ? 1.0 : 0.0001;
 
-      sfxBus.connect(presence);
-      sfxBus.connect(dly);
-      wet.connect(presence);
       outNode.connect(master);
       master.connect(ctx.destination);
 
-      const len = ctx.sampleRate * 1.5;
-      noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
-      const ch = noiseBuf.getChannelData(0);
-      for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+      noiseBuf = buildNoiseBuffer(ctx);
     }
     if (ctx.state === "suspended") ctx.resume().catch(() => {});
     return ctx;
   }
 
-  function tone(freq, dur, vol, type = "sine", delay = 0, attack = 0.012) {
+  function tone(freq, dur, vol, type = "sine", delay = 0, attack = 0.009, bus = sfxBus) {
     const c = ensureContext();
-    if (!c || !sfxBus) return;
-    const t = c.currentTime + delay;
+    const targetBus = bus || sfxBus;
+    if (!c || !targetBus) return;
+    const t = c.currentTime + Math.max(0.004, delay);
     const osc = c.createOscillator();
     const g = c.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, t);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + Math.min(attack, dur * 0.35));
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.gain.linearRampToValueAtTime(Math.max(0.0002, vol), t + Math.min(attack, dur * 0.3));
+    g.gain.exponentialRampToValueAtTime(0.0002, t + dur);
     osc.connect(g);
-    g.connect(sfxBus);
+    g.connect(targetBus);
     osc.start(t);
-    osc.stop(t + dur + 0.04);
+    osc.stop(t + dur + 0.05);
   }
 
-  function chimeTone(freq, dur, vol, delay = 0) {
-    tone(freq, dur, vol, "triangle", delay, 0.01);
-    tone(freq * 2, dur * 0.62, vol * 0.25, "sine", delay + 0.008, 0.01);
+  // Nốt celesta / hộp nhạc 3 bậc họa âm trong trẻo, xuyên sáng êm ái trên nền nhạc
+  function chimeTone(freq, dur, vol, delay = 0, bus = sfxBus) {
+    tone(freq, dur, vol, "triangle", delay, 0.007, bus);
+    if (freq * 2 < 8400) {
+      tone(freq * 2, dur * 0.62, vol * 0.36, "sine", delay + 0.004, 0.006, bus);
+    }
+    if (freq * 3 < 7600) {
+      tone(freq * 3, dur * 0.28, vol * 0.14, "sine", delay + 0.002, 0.004, bus);
+    }
   }
 
-  function noiseBurst(dur, freqFrom, freqTo, q, vol, delay = 0) {
+  function noiseBurst(dur, freqFrom, freqTo, q, vol, delay = 0, bus = foleyBus) {
     const c = ensureContext();
-    if (!c || !noiseBuf || !sfxBus) return;
-    const t = c.currentTime + delay;
+    const targetBus = bus || foleyBus || sfxBus;
+    if (!c || !noiseBuf || !targetBus) return;
+    const t = c.currentTime + Math.max(0.004, delay);
     const src = c.createBufferSource();
     src.buffer = noiseBuf;
     const filter = c.createBiquadFilter();
     filter.type = "bandpass";
-    filter.frequency.setValueAtTime(freqFrom, t);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(80, freqTo), t + dur);
+    filter.frequency.setValueAtTime(Math.max(100, freqFrom), t);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(80, freqTo), t + Math.max(0.015, dur));
     filter.Q.value = q;
+
+    // Bù suy hao năng lượng do lọc bandpass để tiếng giấy/chạm luôn nổi rõ đúng chủ ý
+    const midFreq = Math.sqrt(Math.max(100, freqFrom) * Math.max(80, freqTo));
+    const bpMakeup = Math.min(
+      4.6,
+      Math.max(1.6, Math.sqrt((c.sampleRate * 0.5 * Math.max(0.7, q)) / Math.max(220, midFreq)) * 0.82)
+    );
+    const peakGain = Math.min(2.4, Math.max(0.0002, vol * bpMakeup));
 
     const g = c.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.045, dur * 0.24));
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.gain.linearRampToValueAtTime(peakGain, t + Math.min(0.032, dur * 0.22));
+    g.gain.exponentialRampToValueAtTime(0.0002, t + dur);
 
     src.connect(filter);
     filter.connect(g);
-    g.connect(sfxBus);
+    g.connect(targetBus);
     src.start(t);
     src.stop(t + dur + 0.05);
   }
@@ -596,12 +768,12 @@ const Sound = (() => {
         const t = nextBar;
         [0, 7].forEach((iv, i) => {
           const d = Math.max(0, t - ctx.currentTime);
-          tone(midiToFreq(ch[0] + iv), BAR, 0.025 / (i + 1), "sine", d, 1.2);
+          tone(midiToFreq(ch[0] + iv), BAR, 0.032 / (i + 1), "sine", d, 1.2);
         });
         PAT.forEach((p, i) => {
           if (Math.random() < 0.78) {
             const d = Math.max(0, t + (i * BAR) / 8 - ctx.currentTime);
-            tone(midiToFreq(ch[p]), 1.5, 0.036, "triangle", d, 0.015);
+            tone(midiToFreq(ch[p]), 1.5, 0.044, "triangle", d, 0.015);
           }
         });
         bar++;
@@ -679,6 +851,7 @@ const Sound = (() => {
   });
 
   window.addEventListener("pagehide", () => {
+    resetDuck();
     if (bgAudio && !bgAudio.paused) {
       internalPause = true;
       cancelVolumeFade();
@@ -717,39 +890,57 @@ const Sound = (() => {
       };
     },
 
-    // Tiếng chạm từng nhịp bánh sinh nhật / chọn ảnh (ngũ cung Đô trưởng ngọt ngào, rõ nhẹ)
+    // Tiếng chạm từng nhịp bánh sinh nhật / chọn ảnh (ngũ cung Đô trưởng ngọt ngào, nổi rõ trên nền nhạc)
     blip(n = 0) {
       if (!enabled) return;
-      const notes = [523.25, 587.33, 659.25, 783.99, 880.0];
+      const notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
       const f = notes[Math.abs(n) % notes.length];
-      noiseBurst(0.032, 2400, 1300, 2.3, 0.075, 0);
-      chimeTone(f, 0.28, 0.105, 0);
+      noiseBurst(0.036, 2600, 1450, 2.0, 0.24, 0);
+      chimeTone(f, 0.34, 0.3, 0);
+      if (n > 0 && n % 10 === 0) {
+        chimeTone(f * 1.5 <= 2200 ? f * 1.5 : f, 0.5, 0.2, 0.045);
+      }
+    },
+
+    // Tiếng lật ảnh kỷ niệm 3D trong hộp xem chi tiết (nhẹ gọn như lá bài giấy ảnh)
+    cardFlip(toBack = true) {
+      if (!enabled) return;
+      duckBgm(0.82, 160, 480);
+      noiseBurst(0.22, toBack ? 1900 : 1250, toBack ? 780 : 2100, 1.4, 0.36, 0);
+      const pair = toBack ? [659.25, 783.99] : [783.99, 523.25];
+      chimeTone(pair[0], 0.44, 0.23, 0.015);
+      chimeTone(pair[1], 0.56, 0.22, 0.08);
     },
 
     // Hợp âm chúc mừng lấp lánh (hoàn tất bánh kem / mở bất ngờ / mốc kỷ niệm)
     chime() {
       if (!enabled) return;
-      [523.25, 659.25, 783.99, 987.77, 1046.5].forEach((f, i) => {
-        chimeTone(f, 1.35, 0.115, i * 0.085);
+      duckBgm(0.66, 620, 980);
+      [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51].forEach((f, i) => {
+        chimeTone(f, 1.5, i === 5 ? 0.2 : 0.24, i * 0.078);
       });
-      noiseBurst(0.55, 3200, 1400, 1.7, 0.08, 0.08);
+      noiseBurst(0.58, 3400, 1500, 1.5, 0.22, 0.06);
     },
 
     // Tiếng mở nắp hộp quà đầu trang
     giftOpen() {
       if (!enabled) return;
-      noiseBurst(0.36, 1500, 580, 1.25, 0.24, 0);
+      duckBgm(0.7, 460, 860);
+      noiseBurst(0.38, 1650, 560, 1.15, 0.44, 0);
+      noiseBurst(0.2, 3100, 1400, 1.7, 0.24, 0.05);
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-        chimeTone(f, 1.15, 0.105, 0.04 + i * 0.075);
+        chimeTone(f, 1.28, 0.24, 0.04 + i * 0.072);
       });
     },
 
     // Tiếng mở dấu sáp & phong thư cuối trang
     envelopeOpen() {
       if (!enabled) return;
-      noiseBurst(0.34, 1950, 760, 1.4, 0.22, 0);
-      [523.25, 659.25, 783.99, 987.77].forEach((f, i) => {
-        chimeTone(f, 1.25, 0.095, 0.06 + i * 0.09);
+      duckBgm(0.72, 460, 860);
+      noiseBurst(0.055, 2900, 1350, 2.2, 0.3, 0);
+      noiseBurst(0.36, 1850, 680, 1.3, 0.4, 0.035);
+      [523.25, 659.25, 783.99, 987.77, 1046.5].forEach((f, i) => {
+        chimeTone(f, 1.38, 0.22, 0.07 + i * 0.085);
       });
     },
   };

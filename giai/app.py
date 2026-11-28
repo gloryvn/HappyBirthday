@@ -104,6 +104,13 @@ def _asset_urls():
                 "title": title,
             })
 
+    finale3d_path = BRANCH_DIR / "static" / "js" / "3d" / "finaleStage.js"
+    finale3d_url = (
+        url_for("giai.static", filename="js/3d/finaleStage.js", v=_mtime(finale3d_path))
+        if finale3d_path.is_file()
+        else None
+    )
+
     return {
         "coverFront": static_v("cover-front.jpg"),
         "coverBack": static_v("cover-back.jpg"),
@@ -113,6 +120,10 @@ def _asset_urls():
         "puzzle": puzzle,
         "bgmTracks": bgm_tracks,
         "verifyUrl": url_for("giai.verify"),
+        "finale3dModule": finale3d_url,
+        "chestLidTop": static_v("chest-lid-top.webp"),
+        "chestLidSkirt": static_v("chest-lid-skirt.webp"),
+        "chestLidBump": static_v("chest-lid-bump.webp"),
     }
 
 

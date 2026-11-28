@@ -6,10 +6,10 @@ const CONFIG = {
   // ----- Âm thanh (Media Playback chuẩn web nghe nhạc: vượt chế độ im lặng trên điện thoại) -----
   sound: {
     music: "/static/audio/happybirthdaymain.mp3",
-    musicVolume: 0.72,
-    sfxVolume: 0.68,           // tiếng tương tác (mở quà, chạm bánh, mở thư, hiệu ứng)
+    musicVolume: 0.54,         // nhạc nền ấm áp vừa vặn để hiệu ứng tương tác nổi rõ hài hòa
+    sfxVolume: 1.0,            // tiếng tương tác (mở quà, chạm bánh, lật ảnh 3D, mở thư, hiệu ứng)
     ambient: false,            // tắt chime ngẫu nhiên khi đã có file nhạc nền mp3
-    ambientVolume: 0.13,
+    ambientVolume: 0.16,
     ambientMinDelay: 7000,
     ambientMaxDelay: 16000
   },

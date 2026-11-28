@@ -322,6 +322,7 @@ const Gallery = (() => {
     last = performance.now();
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(loop);
+    if (typeof Sound !== 'undefined' && Sound.blip) Sound.blip(idx >= 0 ? idx : 0);
     document.dispatchEvent(new CustomEvent('gallery:open', { detail: { index: idx } }));
   }
 
@@ -334,7 +335,14 @@ const Gallery = (() => {
     document.dispatchEvent(new Event('gallery:close'));
   }
 
-  function flip() { stopHint(); st.vy = st.vp = 0; st.goal = { yaw: (Math.round(st.yaw / 180) + 1) * 180, pitch: Math.round(st.pitch / 360) * 360 }; }
+  function flip() {
+    stopHint();
+    st.vy = st.vp = 0;
+    const nextYaw = (Math.round(st.yaw / 180) + 1) * 180;
+    st.goal = { yaw: nextYaw, pitch: Math.round(st.pitch / 360) * 360 };
+    const toBack = Math.abs((((nextYaw % 360) + 360) % 360) - 180) < 90;
+    if (typeof Sound !== 'undefined' && Sound.cardFlip) Sound.cardFlip(toBack);
+  }
   function reset() { stopHint(); st.vy = st.vp = 0; st.goal = { yaw: Math.round(st.yaw / 360) * 360, pitch: Math.round(st.pitch / 360) * 360 }; }
 
   function bind() {
