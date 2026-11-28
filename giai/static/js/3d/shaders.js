@@ -73,6 +73,7 @@ export function createBookDissolveMaterial(bookTexture, {
       u_dissolve: { value: 0.0 },
       u_time: { value: 0.0 },
       u_chargeGlow: { value: 0.0 },
+      u_studioMix: { value: 0.0 },
       u_opacity: { value: 1.0 },
       u_bookSize: { value: bookSize.clone() },
       u_isFront: { value: isFrontCover ? 1.0 : 0.0 },
@@ -118,6 +119,7 @@ export function createBookDissolveMaterial(bookTexture, {
       uniform float u_dissolve;
       uniform float u_time;
       uniform float u_chargeGlow;
+      uniform float u_studioMix;
       uniform float u_opacity;
       uniform vec3 u_bookSize;
       uniform float u_isFront;
@@ -139,25 +141,28 @@ export function createBookDissolveMaterial(bookTexture, {
         vec4 texel = texture2D(u_map, vUv);
         vec3 baseCol = texel.rgb;
 
-        // Ánh sáng phòng đọc 360° cân bằng (Bìa sau, Gáy, Bìa trước & Cạnh giấy đều sáng rõ khối 3D khi bay 2 vòng)
+        // Ánh sáng phòng đọc 360° (tuyến tính chuẩn sRGB):
+        // Tại u_studioMix = 0 (Frame 0 bàn giao từ DOM): hiển thị 100% đồng màu với ảnh DOM, 0 nhảy sáng!
+        // Sau đó pha êm sang ánh đèn 3D khối + phản quang + viền Fresnel vàng khi bắt đầu bay 2 vòng.
         vec3 N = normalize(vWorldNormal);
         vec3 V = normalize(vViewDir);
         vec3 L1 = normalize(vec3(0.48, 0.65, 0.72));
         vec3 L2 = normalize(vec3(-0.58, 0.35, -0.74));
         float d1 = max(dot(N, L1), 0.0);
         float d2 = max(dot(N, L2), 0.0);
-        float lighting = 0.66 + d1 * 0.34 + d2 * 0.24;
+        float studioLight = 0.56 + d1 * 0.48 + d2 * 0.38;
+        float lighting = mix(1.0, studioLight, u_studioMix);
 
         // Vệt phản quang mượt chạy chéo qua bìa cứng & gáy nhũ vàng theo góc bay camera
         vec3 H1 = normalize(L1 + V);
         vec3 H2 = normalize(L2 + V);
-        float spec = pow(max(dot(N, H1), 0.0), 22.0) * u_sheenStrength
-                   + pow(max(dot(N, H2), 0.0), 18.0) * (u_sheenStrength * 0.65);
-        float fresnel = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 3.0);
+        float spec = (pow(max(dot(N, H1), 0.0), 22.0) * u_sheenStrength
+                   + pow(max(dot(N, H2), 0.0), 18.0) * (u_sheenStrength * 0.65)) * u_studioMix;
+        float fresnel = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 3.0) * u_studioMix;
 
         vec3 col = baseCol * lighting;
-        col += vec3(1.0, 0.91, 0.74) * spec;
-        col += vec3(0.95, 0.78, 0.46) * fresnel * (u_isSpine > 0.5 ? 0.28 : 0.16);
+        col += vec3(0.98, 0.78, 0.48) * spec;
+        col += vec3(0.88, 0.56, 0.18) * fresnel * (u_isSpine > 0.5 ? 0.34 : 0.18);
 
         // Hiệu ứng tích tụ ánh vàng hữu cơ mảnh quanh viền Bìa Trước & góc trên-phải ngay trước khoảnh khắc tan hạt
         if (u_chargeGlow > 0.002) {
@@ -168,18 +173,18 @@ export function createBookDissolveMaterial(bookTexture, {
           float cornerBoost = exp(-length(vec2(1.0 - vUv.x, 1.0 - vUv.y)) * 3.4) * u_isFront * edgeNoise;
           float spineBoost = u_isSpine * 0.42;
           float pulse = 0.86 + 0.14 * sin(u_time * 4.8);
-          col += vec3(1.0, 0.84, 0.48) * (borderGlow * 0.38 + cornerBoost * 0.56 + spineBoost * 0.28) * u_chargeGlow * pulse;
+          col += vec3(0.95, 0.62, 0.18) * (borderGlow * 0.34 + cornerBoost * 0.48 + spineBoost * 0.26) * u_chargeGlow * pulse;
         }
 
-        // Biên tan mềm mại màu vàng mật ong pha ánh ngọc lam dịu (smooth alpha feather -> 0 vết cắt răng cưa)
+        // Biên tan mềm mại màu vàng mật ong pha ánh ngọc lam dịu (hiệu chỉnh tuyến tính trước colorspace_fragment)
         float dissolveOn = smoothstep(0.0, 0.045, u_dissolve);
         float outerGlow = 1.0 - smoothstep(0.0, 0.135, diff);
         float edgeBand = 1.0 - smoothstep(0.0, 0.072, diff);
         float hotRim = 1.0 - smoothstep(0.0, 0.024, diff);
 
-        vec3 emberTeal = vec3(0.56, 0.86, 0.94);
-        vec3 emberAmber = vec3(0.96, 0.72, 0.34);
-        vec3 emberCore = vec3(1.0, 0.96, 0.84);
+        vec3 emberTeal = vec3(0.24, 0.68, 0.82);
+        vec3 emberAmber = vec3(0.90, 0.44, 0.08);
+        vec3 emberCore = vec3(1.0, 0.90, 0.64);
 
         col = mix(col, mix(emberAmber, emberTeal, 0.22), outerGlow * dissolveOn * 0.42);
         col = mix(col, emberAmber, edgeBand * dissolveOn * 0.76);
@@ -187,6 +192,7 @@ export function createBookDissolveMaterial(bookTexture, {
 
         float softFeather = smoothstep(0.0, 0.058, diff + (1.0 - dissolveOn));
         gl_FragColor = vec4(col, u_opacity * softFeather);
+        #include <colorspace_fragment>
       }
     `,
   });

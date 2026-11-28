@@ -112,6 +112,27 @@ button, input {
   opacity: 0;
 }
 
+/* Chuyển ánh đèn phòng đọc siêu êm khi bước vào cắt cảnh WebGL Chương 5 (0 chớp tắt đột ngột!) */
+.theater.is-finale-live .glow {
+  opacity: 0.54;
+  transition: opacity 2.8s cubic-bezier(0.35, 0, 0.25, 1);
+}
+
+.theater.is-finale-live .projector-beam {
+  opacity: 0.16;
+  transition: opacity 2.6s cubic-bezier(0.35, 0, 0.25, 1);
+}
+
+.theater.is-finale-dissolved .glow {
+  opacity: 0.16;
+  transition: opacity 2.2s ease;
+}
+
+.theater.is-finale-dissolved .projector-beam {
+  opacity: 0;
+  transition: opacity 1.8s ease;
+}
+
 /* Luồng ánh đèn phòng trưng bày mềm mại từ trên cao chiếu xuống quyển sách (mờ mượt 2 biên, không cạnh gắt) */
 .projector-beam {
   position: absolute;
@@ -195,6 +216,11 @@ button, input {
   transition: none;
   pointer-events: none;
 }
+.viewport.is-instant,
+.scene-root.is-instant {
+  transition: none !important;
+}
+
 .viewport.is-dissolved,
 .viewport.is-behind {
   opacity: 0;

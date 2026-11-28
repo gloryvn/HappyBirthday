@@ -23,6 +23,7 @@ window.GiaiFX = (() => {
   let sparks = [];
   let fxDirty = false;
   let ambientPaused = false;
+  let dustOpacity = 1;
   let dustCleared = false;
   let pointer = { x: 0, y: 0 };
   let camOffset = { x: 0, y: 0, zoom: 1 };
@@ -394,15 +395,22 @@ window.GiaiFX = (() => {
     const t = now / 1000;
     last = now;
 
-    if (ambientPaused) {
+    const targetDustOp = ambientPaused ? 0 : 1;
+    const dustK = 1 - Math.exp(-(ambientPaused ? 2.4 : 3.6) * dt);
+    dustOpacity += (targetDustOp - dustOpacity) * dustK;
+    if (Math.abs(targetDustOp - dustOpacity) < 0.004) dustOpacity = targetDustOp;
+
+    if (dustOpacity <= 0.004) {
       if (!dustCleared) {
         dCtx.clearRect(0, 0, W, H);
         dustCleared = true;
       }
     } else {
+      dustCleared = false;
       dCtx.clearRect(0, 0, W, H);
       const cx = W * 0.5;
       const cy = H * 0.5;
+      const dFade = dustOpacity;
 
       // 1. Mảnh ghép bay nhẹ trong làn gió phía sau quyển sách
       for (let i = 0; i < puzzlePieces.length; i++) {
@@ -432,7 +440,7 @@ window.GiaiFX = (() => {
         const foreshorten = 0.42 + 0.58 * Math.abs(Math.cos(p.pitch));
 
         dCtx.save();
-        dCtx.globalAlpha = Math.min(0.74, p.alpha * edgeFade * lampBoost);
+        dCtx.globalAlpha = Math.min(0.74, p.alpha * edgeFade * lampBoost) * dFade;
         dCtx.translate(px, py);
         dCtx.rotate(p.rot);
         dCtx.scale(1, foreshorten);
@@ -466,7 +474,7 @@ window.GiaiFX = (() => {
         const ph = pt.size * 0.72;
 
         dCtx.save();
-        dCtx.globalAlpha = Math.min(0.72, pt.alpha * edgeFade * lampBoost);
+        dCtx.globalAlpha = Math.min(0.72, pt.alpha * edgeFade * lampBoost) * dFade;
         dCtx.translate(px, py);
         dCtx.rotate(pt.rot);
         dCtx.scale(1, foreshorten);
@@ -488,7 +496,7 @@ window.GiaiFX = (() => {
         const py = cy + (m.y - cy + (pointer.y * 9 + camOffset.y * 40) * m.z) * (1 + (camOffset.zoom - 1) * 0.18 * m.z);
         const sz = m.r * 7.2;
         const lampBoost = 1 + 0.32 * Math.max(0, 1 - Math.hypot((px - cx) / Math.max(260, W * 0.42), (py - H * 0.36) / Math.max(240, H * 0.52)));
-        dCtx.globalAlpha = Math.min(0.75, tw * (0.2 + 0.36 * m.z) * lampBoost);
+        dCtx.globalAlpha = Math.min(0.75, tw * (0.2 + 0.36 * m.z) * lampBoost) * dFade;
         dCtx.drawImage(m.warm ? moteSprites.warm : moteSprites.linen, px - sz / 2, py - sz / 2, sz, sz);
       }
       dCtx.globalAlpha = 1;

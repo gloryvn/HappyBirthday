@@ -10,7 +10,7 @@ import {
   createBookDissolveMaterial,
   createChestLightPlumeMaterial,
   createInnerTreasureGlowMaterial,
-} from "./shaders.js?v=20261128f";
+} from "./shaders.js?v=20261128h";
 
 // Tỷ lệ đo 1:1 từ ảnh mẫu thật (3.76 x 2.52 x 1.40 thân thiếc đen, bo góc đứng mềm r=0.24)
 export const CHEST_DIMS = {
@@ -231,7 +231,7 @@ export function createClosedBook3D(bookTextures, width = 2.32, height = 3.29, th
     thickness,
     overhang,
     boardT,
-    setDissolve(dissolveP, chargeGlow, time) {
+    setDissolve(dissolveP, chargeGlow, time, studioMix = 1.0) {
       const visible = dissolveP < 0.998;
       group.visible = visible;
       if (!visible) return;
@@ -241,6 +241,7 @@ export function createClosedBook3D(bookTextures, width = 2.32, height = 3.29, th
         u.u_dissolve.value = dissolveP;
         u.u_chargeGlow.value = chargeGlow;
         u.u_time.value = time;
+        u.u_studioMix.value = studioMix;
         materials[i].depthWrite = dw;
       }
     },

@@ -47,12 +47,12 @@ import {
   createPadlockAssembly,
   createInstancedAlmondPetals,
   buildFinaleParticleSystems,
-} from "./models.js?v=20261128g";
+} from "./models.js?v=20261128h";
 import {
   createMorphParticleMaterial,
   createAmbientDustMaterial,
   createSparkParticleMaterial,
-} from "./shaders.js?v=20261128f";
+} from "./shaders.js?v=20261128h";
 
 function esc(str) {
   return String(str).replace(/[&<>"']/g, (c) => ({
@@ -78,6 +78,297 @@ export function isSupported() {
   return supportsWebGL();
 }
 
+/* ==========================================================================
+   Tiền dựng & tiền biên dịch WebGL theo từng khung rảnh (Time-Sliced Standby)
+   Chạy âm thầm khi người dùng đang đọc Trang 20–21 -> khi bấm nút / kéo gập
+   trang cuối, toàn bộ GPU context, PMREM, 13.5k hạt & PSO đã sẵn sàng (<1.5ms!),
+   xóa sổ 100% khựng giật ngay khoảnh khắc đóng sách & bước vào cắt cảnh!
+   ========================================================================== */
+let standbyState = null; // { ready, disposed, bundle, promise }
+
+const nextAnimFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+
+function buildCoreSceneParts(W, H, CFG) {
+  const profile = getQualityProfile(W);
+  const dpr = Math.min(window.devicePixelRatio || 1, profile.dprCap);
+
+  const renderer = new THREE.WebGLRenderer({
+    antialias: profile.antialias,
+    alpha: true,
+    powerPreference: "high-performance",
+  });
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(W, H, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  renderer.domElement.className = "finale-webgl-canvas";
+
+  const scene = new THREE.Scene();
+  const envRT = createReadingRoomEnvMap(renderer);
+  scene.environment = envRT.texture;
+
+  const FOV = 36;
+  const camera = new THREE.PerspectiveCamera(FOV, Math.max(0.2, W / Math.max(1, H)), 0.1, 60);
+
+  const hemiLight = new THREE.HemisphereLight(0xfff6ea, 0x342a22, 0.90);
+  scene.add(hemiLight);
+
+  const keyLight = new THREE.DirectionalLight(0xfff1de, 2.55);
+  keyLight.position.set(3.2, 5.6, 5.2);
+  scene.add(keyLight);
+
+  const posFrontFill = new THREE.Vector3(-2.1, 0.85, 5.0);
+  const dynamicLight = new THREE.PointLight(0xf6f6fc, 2.15, 17, 1.40);
+  dynamicLight.position.copy(posFrontFill);
+  scene.add(dynamicLight);
+
+  return { W, H, profile, dpr, FOV, renderer, scene, envRT, camera, hemiLight, keyLight, dynamicLight };
+}
+
+function buildStageTexturesA(CFG) {
+  return {
+    closedBook: buildClosedBookTextures(preloadedImages.coverFront, preloadedImages.coverBack, CFG),
+    almondLid: buildAlmondLidTexture(preloadedImages.top),
+    lidSkirt: buildLidSkirtTexture(preloadedImages.skirt),
+    lidBump: buildLidBumpTexture(preloadedImages.bump),
+  };
+}
+
+function buildStageTexturesB(textures) {
+  textures.tin = buildAntiqueTinTextures();
+  textures.padlockFace = buildPadlockFaceTexture();
+  textures.dialWheel = buildDialWheelTexture();
+  textures.floorShadow = buildFloorShadowTexture();
+  return textures;
+}
+
+function buildStageAssemblies(core, textures) {
+  const { scene, profile } = core;
+  const chest = createChestAssembly(textures);
+  const padlock = createPadlockAssembly(textures);
+  chest.root.add(padlock.pendulumPivot);
+  chest.root.add(padlock.tableShadowMesh);
+  scene.add(chest.root);
+  for (let i = 0; i < 3; i++) padlock.setDigit(i, 0);
+
+  const petalRng = createRng(991215);
+  const petals = createInstancedAlmondPetals(profile.petalCount, petalRng);
+  chest.root.add(petals.mesh);
+
+  const bookW = 2.32;
+  const bookH = bookW * 1.418;
+  const bookT = 0.28;
+  const BOOK_HERO_Y = 0.14;
+  const BOOK_HERO_RX = -0.04;
+
+  const closedBook = createClosedBook3D(textures.closedBook, bookW, bookH, bookT);
+  closedBook.group.position.set(0, BOOK_HERO_Y, 0);
+  closedBook.group.rotation.set(BOOK_HERO_RX, 0, 0);
+  closedBook.group.updateMatrixWorld(true);
+  const bookDissolveMatrix = closedBook.group.matrixWorld.clone();
+
+  closedBook.group.position.set(0, 0, 0);
+  closedBook.group.rotation.set(0, 0, 0);
+  closedBook.group.updateMatrixWorld(true);
+  scene.add(closedBook.group);
+
+  return { chest, padlock, petals, closedBook, bookW, bookH, bookT, BOOK_HERO_Y, BOOK_HERO_RX, bookDissolveMatrix };
+}
+
+function buildStageParticles(core, textures, asm) {
+  const { profile, dpr } = core;
+  const { chest, padlock, bookW, bookH, bookT, bookDissolveMatrix } = asm;
+
+  const { morphGeo, sparkGeo, ambientGeo } = buildFinaleParticleSystems({
+    morphCount: profile.morphCount,
+    sparkCount: profile.sparkCount,
+    ambientCount: profile.ambientCount,
+    bookMatrixWorld: bookDissolveMatrix,
+    bookW,
+    bookH,
+    bookT,
+    bookTextures: textures.closedBook,
+    chest,
+    padlock,
+    seed: 20261215,
+  });
+
+  const morphMat = createMorphParticleMaterial({ pixelRatio: dpr, pointScale: profile.pointScale });
+  const morphPoints = new THREE.Points(morphGeo, morphMat);
+  morphPoints.frustumCulled = false;
+  morphPoints.renderOrder = 3;
+  chest.root.add(morphPoints);
+
+  const ambientMat = createAmbientDustMaterial({ pixelRatio: dpr, pointScale: profile.pointScale });
+  const ambientPoints = new THREE.Points(ambientGeo, ambientMat);
+  ambientPoints.frustumCulled = false;
+  ambientPoints.renderOrder = 4;
+  chest.root.add(ambientPoints);
+
+  const sparkMat = createSparkParticleMaterial({ pixelRatio: dpr, pointScale: profile.pointScale });
+  const sparkPoints = new THREE.Points(sparkGeo, sparkMat);
+  sparkPoints.frustumCulled = false;
+  sparkPoints.renderOrder = 4;
+  chest.root.add(sparkPoints);
+
+  return { morphGeo, morphMat, morphPoints, ambientGeo, ambientMat, ambientPoints, sparkGeo, sparkMat, sparkPoints };
+}
+
+function warmupAndResetBundle(core, asm, pts) {
+  const { renderer, scene, camera } = core;
+  const { closedBook, chest, padlock, petals } = asm;
+  const { ambientMat, morphPoints, sparkPoints } = pts;
+
+  camera.position.set(0, 0, -9.5);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld(true);
+
+  // Tiền biên dịch shader + vẽ ấm 1 khung hình GPU PSO -> xóa sổ 100% khựng khi mở cắt cảnh & hóa rắn rương!
+  closedBook.setDissolve(0.5, 0.5, 0.5, 1.0);
+  chest.setSolidOpacity(0.5);
+  padlock.setSolidOpacity(0.5);
+  chest.innerGlowMat.uniforms.u_intensity.value = 0.5;
+  chest.plumeMat.uniforms.u_intensity.value = 0.5;
+  petals.update(0.5, 0.5);
+  padlock.pressCueMesh.visible = true;
+  padlock.pressCueMat.opacity = 0.5;
+  padlock.alignGlintMesh.visible = true;
+  padlock.alignGlintMat.opacity = 0.5;
+  padlock.tableShadowMesh.visible = true;
+  padlock.tableShadowMat.opacity = 0.5;
+  ambientMat.uniforms.u_opacity.value = 0.5;
+  morphPoints.visible = true;
+  sparkPoints.visible = true;
+
+  renderer.compile(scene, camera);
+  renderer.render(scene, camera);
+
+  // Trả sạch về trạng thái Frame 0 (Bìa Sau nguyên bản sRGB 1:1 DOM)
+  closedBook.setDissolve(0, 0, 0, 0);
+  chest.setSolidOpacity(0);
+  padlock.setSolidOpacity(0);
+  chest.innerGlowMat.uniforms.u_intensity.value = 0;
+  chest.plumeMat.uniforms.u_intensity.value = 0;
+  petals.update(0, 0);
+  padlock.pressCueMesh.visible = false;
+  padlock.pressCueMat.opacity = 0;
+  padlock.alignGlintMesh.visible = false;
+  padlock.alignGlintMat.opacity = 0;
+  padlock.tableShadowMesh.visible = false;
+  padlock.tableShadowMat.opacity = 0;
+  ambientMat.uniforms.u_opacity.value = 0;
+  renderer.render(scene, camera);
+}
+
+function disposeBundleResources(bundle) {
+  if (!bundle) return;
+  const { core, textures, pts } = bundle;
+  const extras = [];
+  if (core?.envRT) extras.push(core.envRT);
+  if (textures) {
+    if (textures.closedBook) {
+      extras.push(
+        textures.closedBook.front?.texture,
+        textures.closedBook.back?.texture,
+        textures.closedBook.spine?.texture,
+        textures.closedBook.pageFore?.texture,
+        textures.closedBook.pageTop?.texture,
+        textures.closedBook.cloth?.texture
+      );
+    }
+    extras.push(
+      textures.almondLid?.texture,
+      textures.lidSkirt?.texture,
+      textures.lidBump,
+      textures.tin?.map,
+      textures.tin?.roughnessMap,
+      textures.padlockFace?.texture,
+      textures.dialWheel?.texture,
+      textures.floorShadow
+    );
+  }
+  if (pts) {
+    extras.push(pts.morphGeo, pts.morphMat, pts.ambientGeo, pts.ambientMat, pts.sparkGeo, pts.sparkMat);
+  }
+  if (core?.renderer) {
+    teardownRenderer(core.renderer, core.scene, extras.filter(Boolean));
+  }
+}
+
+export function isStandbyReady() {
+  return Boolean(standbyState && standbyState.ready && !standbyState.disposed && standbyState.bundle);
+}
+
+export function disposeStandby() {
+  if (!standbyState) return;
+  standbyState.disposed = true;
+  if (standbyState.bundle) {
+    disposeBundleResources(standbyState.bundle);
+    standbyState.bundle = null;
+  }
+  standbyState = null;
+}
+
+export function prepareStandby({ width, height } = {}) {
+  if (!supportsWebGL()) return Promise.resolve(false);
+  if (standbyState && !standbyState.disposed) return standbyState.promise;
+
+  const CFG = window.GIAI_CONFIG || {};
+  const st = { ready: false, disposed: false, bundle: null, promise: null };
+  standbyState = st;
+
+  st.promise = (async () => {
+    try {
+      const W = Math.max(1, width || window.innerWidth);
+      const H = Math.max(1, height || window.innerHeight);
+
+      // Chia 6 nhịp nhẹ qua rAF để trang đọc 20–21 luôn mượt 60fps tuyệt đối trong lúc chuẩn bị ngầm
+      await nextAnimFrame();
+      if (st.disposed) return false;
+      const core = buildCoreSceneParts(W, H, CFG);
+      st.bundle = { core, textures: null, asm: null, pts: null };
+
+      await nextAnimFrame();
+      if (st.disposed) { disposeBundleResources(st.bundle); st.bundle = null; return false; }
+      const textures = buildStageTexturesA(CFG);
+      st.bundle.textures = textures;
+
+      await nextAnimFrame();
+      if (st.disposed) { disposeBundleResources(st.bundle); st.bundle = null; return false; }
+      buildStageTexturesB(textures);
+
+      await nextAnimFrame();
+      if (st.disposed) { disposeBundleResources(st.bundle); st.bundle = null; return false; }
+      const asm = buildStageAssemblies(core, textures);
+      st.bundle.asm = asm;
+
+      await nextAnimFrame();
+      if (st.disposed) { disposeBundleResources(st.bundle); st.bundle = null; return false; }
+      const pts = buildStageParticles(core, textures, asm);
+      st.bundle.pts = pts;
+
+      await nextAnimFrame();
+      if (st.disposed) { disposeBundleResources(st.bundle); st.bundle = null; return false; }
+      warmupAndResetBundle(core, asm, pts);
+
+      st.ready = true;
+      return true;
+    } catch (err) {
+      console.warn("[Giải 3D Standby]", err);
+      if (st.bundle) {
+        disposeBundleResources(st.bundle);
+        st.bundle = null;
+      }
+      st.disposed = true;
+      if (standbyState === st) standbyState = null;
+      return false;
+    }
+  })();
+
+  return st.promise;
+}
+
 export function mount(root, {
   code,
   getBookRect,
@@ -86,6 +377,8 @@ export function mount(root, {
   onPrepareReplay,
   onReplay,
   onAdmire,
+  onReadyController,
+  awaitHandover = false,
   setSkip,
   initialSeekSec = null,
 }) {
@@ -162,41 +455,45 @@ export function mount(root, {
   const captionEl = root.querySelector("#finale-caption");
 
   /* ========================================================================
-     2. Khởi tạo Three.js Renderer, Scene, 3 Đèn Tinh Gọn & Môi trường PMREM 5 Tấm
+     2 & 3. Nhận ngay gói WebGL đã tiền dựng sẵn (<1ms!) hoặc dựng đồng bộ (nhánh debug ?t=N)
      ======================================================================== */
   let W = sceneEl.clientWidth || window.innerWidth;
   let H = sceneEl.clientHeight || window.innerHeight;
-  const profile = getQualityProfile(W);
-  let dpr = Math.min(window.devicePixelRatio || 1, profile.dprCap);
+  const T0 = 5.20; // Mốc bắt đầu Hồi I (sau khi bay 2 vòng quanh sách đáp chính diện Bìa Trước)
+  const END_THETA = 6.0 * Math.PI - 0.085; // Bắt đầu từ π (Bìa Sau) -> quay 2.5 vòng (900°) đáp chính diện Bìa Trước!
 
-  const renderer = new THREE.WebGLRenderer({
-    antialias: profile.antialias,
-    alpha: true,
-    powerPreference: "high-performance",
-  });
-  renderer.setPixelRatio(dpr);
-  renderer.setSize(W, H, false);
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
-  renderer.domElement.className = "finale-webgl-canvas";
+  let bundle = null;
+  if (standbyState && standbyState.ready && !standbyState.disposed && standbyState.bundle) {
+    bundle = standbyState.bundle;
+    standbyState = null;
+  } else {
+    disposeStandby();
+    const core = buildCoreSceneParts(W, H, CFG);
+    const textures = buildStageTexturesB(buildStageTexturesA(CFG));
+    const asm = buildStageAssemblies(core, textures);
+    const pts = buildStageParticles(core, textures, asm);
+    warmupAndResetBundle(core, asm, pts);
+    bundle = { core, textures, asm, pts };
+  }
+
+  const { core, textures, asm, pts } = bundle;
+  const { profile, FOV, renderer, scene, envRT, camera, hemiLight, keyLight, dynamicLight } = core;
+  let dpr = core.dpr;
+
+  // Đồng bộ kích thước nếu cửa sổ có đổi cỡ kể từ lúc tiền dựng ngầm
+  if (W !== core.W || H !== core.H) {
+    dpr = Math.min(window.devicePixelRatio || 1, profile.dprCap);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(W, H, false);
+    camera.aspect = Math.max(0.2, W / Math.max(1, H));
+    camera.updateProjectionMatrix();
+    pts.morphMat.uniforms.u_pixelRatio.value = dpr;
+    pts.ambientMat.uniforms.u_pixelRatio.value = dpr;
+    pts.sparkMat.uniforms.u_pixelRatio.value = dpr;
+  }
   webglHost.appendChild(renderer.domElement);
 
-  const scene = new THREE.Scene();
-  const envRT = createReadingRoomEnvMap(renderer);
-  scene.environment = envRT.texture;
-
-  const FOV = 36;
-  const camera = new THREE.PerspectiveCamera(FOV, Math.max(0.2, W / Math.max(1, H)), 0.1, 60);
   const portraitScale = () => clamp(0.95 / Math.min(camera.aspect, 0.95), 1.0, 2.08);
-
-  // Hệ 3 đèn siêu nhẹ kết hợp PMREM 6 tấm hắt sáng -> tôn khối thiếc đen nhám, nắp Hoa Hạnh Nhân & chốt chrome
-  const hemiLight = new THREE.HemisphereLight(0xfff6ea, 0x342a22, 0.90);
-  scene.add(hemiLight);
-
-  const keyLight = new THREE.DirectionalLight(0xfff1de, 2.55);
-  keyLight.position.set(3.2, 5.6, 5.2);
-  scene.add(keyLight);
 
   // Đèn điểm động: fill studio (I–III) -> spotlight tập trung ổ khóa (IV hồi hộp) -> đèn kho báu vàng (V–VI)
   const colFrontFill = new THREE.Color(0xf6f6fc);
@@ -208,34 +505,8 @@ export function mount(root, {
   const colLightScratch = new THREE.Color();
   const posLightScratch = new THREE.Vector3();
 
-  const dynamicLight = new THREE.PointLight(0xf6f6fc, 2.15, 17, 1.40);
-  dynamicLight.position.copy(posFrontFill);
-  scene.add(dynamicLight);
-
-  /* ========================================================================
-     3. Dựng Texture (ưu tiên ảnh thật đã tải trước), Khối Sách 3D Đóng & 3 Lớp Hạt Độc Lập
-     ======================================================================== */
-  const T0 = 5.20; // Mốc bắt đầu Hồi I (sau khi bay 2 vòng quanh sách đáp chính diện Bìa Trước)
-  const BOOK_HERO_Y = 0.14;
-  const BOOK_HERO_RX = -0.04;
-  const END_THETA = 6.0 * Math.PI - 0.085; // Bắt đầu từ π (Bìa Sau) -> quay 2.5 vòng (900°) đáp chính diện Bìa Trước!
-
-  const textures = {
-    closedBook: buildClosedBookTextures(preloadedImages.coverFront, preloadedImages.coverBack, CFG),
-    almondLid: buildAlmondLidTexture(preloadedImages.top),
-    lidSkirt: buildLidSkirtTexture(preloadedImages.skirt),
-    lidBump: buildLidBumpTexture(preloadedImages.bump),
-    tin: buildAntiqueTinTextures(),
-    padlockFace: buildPadlockFaceTexture(),
-    dialWheel: buildDialWheelTexture(),
-    floorShadow: buildFloorShadowTexture(),
-  };
-
-  const chest = createChestAssembly(textures);
-  const padlock = createPadlockAssembly(textures);
-  chest.root.add(padlock.pendulumPivot);
-  chest.root.add(padlock.tableShadowMesh);
-  scene.add(chest.root);
+  const { chest, padlock, petals, closedBook, bookW, bookH, bookT, BOOK_HERO_Y, BOOK_HERO_RX } = asm;
+  const { morphGeo, morphMat, morphPoints, ambientGeo, ambientMat, sparkGeo, sparkMat } = pts;
 
   const dialState = targetDigits.map((target, idx) => ({
     startPos: 0,
@@ -247,17 +518,7 @@ export function mount(root, {
   }));
   for (let i = 0; i < 3; i++) padlock.setDigit(i, 0);
 
-  const petalRng = createRng(991215);
-  const petals = createInstancedAlmondPetals(profile.petalCount, petalRng);
-  chest.root.add(petals.mesh);
-
-  // Khối sách bìa cứng 3D đóng tỉ lệ A5 thực tế (2.32 x 3.29 x 0.28), khớp 1:1 pixel với DOM Bìa Sau ở Frame 0
-  const bookW = 2.32;
-  const bookH = bookW * 1.418;
-  const bookT = 0.28;
   const tanHalf0 = Math.tan((FOV * Math.PI) / 360);
-
-  const liveRect = typeof getBookRect === "function" ? getBookRect() : null;
   let camR0 = clamp(
     Math.max(bookH / (0.56 * 2 * tanHalf0), bookW / (0.72 * 2 * tanHalf0 * Math.max(0.32, camera.aspect))),
     8.2,
@@ -266,109 +527,25 @@ export function mount(root, {
   let bookX0 = 0;
   let bookY0 = 0;
 
-  if (liveRect && liveRect.width > 40 && liveRect.height > 40) {
-    const needVisH = bookH * (H / liveRect.height);
+  function applyHandoverRect(rect) {
+    if (!rect || rect.width <= 40 || rect.height <= 40) return;
+    const needVisH = bookH * (H / rect.height);
     camR0 = clamp(needVisH / (2 * tanHalf0) + bookT * 0.5, 6.4, 15.5);
     const visHAtBack = 2 * (camR0 - bookT * 0.5) * tanHalf0;
     const visWAtBack = visHAtBack * camera.aspect;
-    const ndcX = ((liveRect.left + liveRect.width * 0.5) / W) * 2 - 1;
-    const ndcY = -(((liveRect.top + liveRect.height * 0.5) / H) * 2 - 1);
-    // Camera ở -Z nhìn về +Z nên bên phải màn hình (+ndcX) tương ứng -X trong không gian thế giới
+    const ndcX = ((rect.left + rect.width * 0.5) / W) * 2 - 1;
+    const ndcY = -(((rect.top + rect.height * 0.5) / H) * 2 - 1);
     bookX0 = clamp(-ndcX * visWAtBack * 0.5, -2.2, 2.2);
     bookY0 = clamp(ndcY * visHAtBack * 0.5, -1.8, 1.8);
   }
 
+  applyHandoverRect(typeof getBookRect === "function" ? getBookRect() : null);
   camera.position.set(0, 0, -camR0);
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld(true);
-
-  const closedBook = createClosedBook3D(textures.closedBook, bookW, bookH, bookT);
-  // Đặt tạm vào đúng tư thế Hồi I (t = 5.20s) để lấy mẫu 13.5k hạt khớp 100% từng milimet bề mặt sách!
-  closedBook.group.position.set(0, BOOK_HERO_Y, 0);
-  closedBook.group.rotation.set(BOOK_HERO_RX, 0, 0);
-  closedBook.group.updateMatrixWorld(true);
-  const bookDissolveMatrix = closedBook.group.matrixWorld.clone();
-
-  // Trả khối sách về đúng vị trí bàn giao Frame 0 (Bìa Sau trùng DOM)
   closedBook.group.position.set(bookX0, bookY0, 0);
   closedBook.group.rotation.set(0, 0, 0);
   closedBook.group.updateMatrixWorld(true);
-  scene.add(closedBook.group);
-
-  // Hệ 3 lớp hạt: morph (chấm mịn 6 mặt sách -> rương -> khóa), ambient (240 bụi sao nền), spark (tia dẫn & phụt lỗ chốt)
-  const { morphGeo, sparkGeo, ambientGeo } = buildFinaleParticleSystems({
-    morphCount: profile.morphCount,
-    sparkCount: profile.sparkCount,
-    ambientCount: profile.ambientCount,
-    bookMatrixWorld: bookDissolveMatrix,
-    bookW,
-    bookH,
-    bookT,
-    bookTextures: textures.closedBook,
-    chest,
-    padlock,
-    seed: 20261215,
-  });
-
-  const morphMat = createMorphParticleMaterial({
-    pixelRatio: dpr,
-    pointScale: profile.pointScale,
-  });
-  const morphPoints = new THREE.Points(morphGeo, morphMat);
-  morphPoints.frustumCulled = false;
-  morphPoints.renderOrder = 3;
-  chest.root.add(morphPoints);
-
-  const ambientMat = createAmbientDustMaterial({
-    pixelRatio: dpr,
-    pointScale: profile.pointScale,
-  });
-  const ambientPoints = new THREE.Points(ambientGeo, ambientMat);
-  ambientPoints.frustumCulled = false;
-  ambientPoints.renderOrder = 4;
-  chest.root.add(ambientPoints);
-
-  const sparkMat = createSparkParticleMaterial({
-    pixelRatio: dpr,
-    pointScale: profile.pointScale,
-  });
-  const sparkPoints = new THREE.Points(sparkGeo, sparkMat);
-  sparkPoints.frustumCulled = false;
-  sparkPoints.renderOrder = 4;
-  chest.root.add(sparkPoints);
-
-  // TIỀN BIÊN DỊCH TOÀN BỘ SHADER TRƯỚC FRAME 0 -> Xóa sổ 100% khựng hình khi bay sách & hóa rắn rương/khóa!
-  closedBook.setDissolve(0.5, 0.5, 0.5);
-  chest.setSolidOpacity(0.5);
-  padlock.setSolidOpacity(0.5);
-  chest.innerGlowMat.uniforms.u_intensity.value = 0.5;
-  chest.plumeMat.uniforms.u_intensity.value = 0.5;
-  petals.update(0.5, 0.5);
-  padlock.pressCueMesh.visible = true;
-  padlock.pressCueMat.opacity = 0.5;
-  padlock.alignGlintMesh.visible = true;
-  padlock.alignGlintMat.opacity = 0.5;
-  padlock.tableShadowMesh.visible = true;
-  padlock.tableShadowMat.opacity = 0.5;
-  ambientMat.uniforms.u_opacity.value = 0.5;
-  morphPoints.visible = true;
-  sparkPoints.visible = true;
-  renderer.compile(scene, camera);
-
-  // Khôi phục sạch trạng thái trước khi bắt đầu
-  closedBook.setDissolve(0, 0, 0);
-  chest.setSolidOpacity(0);
-  padlock.setSolidOpacity(0);
-  chest.innerGlowMat.uniforms.u_intensity.value = 0;
-  chest.plumeMat.uniforms.u_intensity.value = 0;
-  petals.update(0, 0);
-  padlock.pressCueMesh.visible = false;
-  padlock.pressCueMat.opacity = 0;
-  padlock.alignGlintMesh.visible = false;
-  padlock.alignGlintMat.opacity = 0;
-  padlock.tableShadowMesh.visible = false;
-  padlock.tableShadowMat.opacity = 0;
-  ambientMat.uniforms.u_opacity.value = 0;
 
   /* ========================================================================
      4. Quỹ đạo Camera 3D Không Cấp Phát Bộ Nhớ (0 GC) & Cache DOM Rect (0 Reflow)
@@ -405,6 +582,14 @@ export function mount(root, {
     return clamp(Math.max(needVisHByH, needVisHByW) / (2 * tanHalf) + frontDepthPad, 10.6, 28.0);
   }
 
+  // Đường cong Hermite liên tục quán tính: kế thừa ngay đà gập sách từ t=0 (m0=0.36) -> tăng tốc mượt -> hãm về 0°/s chính diện Bìa Trước!
+  function orbitMomentumEase(u, m0 = 0.36) {
+    const x = clamp(u, 0, 1);
+    const x2 = x * x;
+    const x3 = x2 * x;
+    return m0 * (x3 - 2 * x2 + x) + (-2 * x3 + 3 * x2);
+  }
+
   function evaluateCameraGoal(t, pz, outPos, outLook) {
     const tanHalf = Math.tan((FOV * Math.PI) / 360);
     const orbitFitR = clamp(
@@ -416,32 +601,24 @@ export function mount(root, {
     const heroR = orbitBaseR * 0.91;
     const heroY = 0.22;
 
-    if (t < 0.48) {
-      // Hồi 0A: Bàn giao 1:1 từ Bìa Sau DOM -> nhẹ nhàng nâng sách không trọng lực
-      const u = easeInOutCubic(clamp(t / 0.48, 0, 1));
-      const r = lerp(camR0, orbitBaseR * 1.04, u);
-      outPos.set(0, lerp(0, 0.28, u), -r);
-      outLook.set(0, lerp(0, BOOK_HERO_Y, u), 0);
-      return;
-    }
-
-    if (t < 4.70) {
-      // Hồi 0B: Camera bay lượn 2 vòng đầy đủ (900° từ Bìa Sau -> đáp chính diện Bìa Trước!)
-      // Vòng 1 lướt góc cao khoe gáy nhũ vàng & xấp giấy; Vòng 2 hạ góc thấp anh hùng siết về Bìa Trước
-      const u = clamp((t - 0.48) / 4.22, 0, 1);
-      const theta = lerp(Math.PI, END_THETA, easeInOutCubic(u));
+    if (t < 4.65) {
+      // Hồi 0A–0B: Nối TRỰC TIẾP đà gập đóng sách tại t=0 -> vừa nâng sách vừa bay liền 2 vòng đầy đủ (900°) đáp chính diện Bìa Trước!
+      // 0 dừng nghỉ, 0 khựng giữa đóng sách và vòng bay!
+      const u = clamp(t / 4.65, 0, 1);
+      const liftU = easeOutCubic(clamp(t / 0.78, 0, 1));
+      const theta = lerp(Math.PI, END_THETA, orbitMomentumEase(u, 0.36));
       const env = Math.sin(u * Math.PI);
-      const radScale = lerp(1.04, 0.93, easeInOutSine(u)) + env * 0.13 - Math.sin(u * Math.PI * 2.0) * 0.04;
-      const r = orbitBaseR * radScale;
-      const elevY = lerp(0.28, heroY, easeInOutSine(u)) + Math.sin(u * Math.PI * 2.0) * 1.12 * Math.pow(env, 0.55) + env * 0.22;
+      const baseR = lerp(camR0, orbitBaseR * 0.93, easeInOutSine(u));
+      const r = baseR + orbitBaseR * (env * 0.14 - Math.sin(u * Math.PI * 2.0) * 0.04) * liftU;
+      const elevY = lerp(0, heroY, easeInOutSine(u)) + (Math.sin(u * Math.PI * 2.0) * 1.12 * Math.pow(env, 0.55) + env * 0.24) * liftU;
       outPos.set(Math.sin(theta) * r, elevY, Math.cos(theta) * r);
-      outLook.set(0, BOOK_HERO_Y, 0);
+      outLook.set(0, lerp(0, BOOK_HERO_Y, liftU), 0);
       return;
     }
 
     if (t < T0) {
       // Hồi 0C: Đáp uy nghi chính diện Bìa Trước "Giải" & siết nhẹ chuẩn bị khoảnh khắc hóa hạt
-      const u = easeInOutSine(clamp((t - 4.70) / (T0 - 4.70), 0, 1));
+      const u = easeInOutSine(clamp((t - 4.65) / (T0 - 4.65), 0, 1));
       const r = orbitBaseR * lerp(0.93, 0.91, u);
       outPos.set(Math.sin(END_THETA) * r, heroY, Math.cos(END_THETA) * r);
       outLook.set(0, BOOK_HERO_Y, 0);
@@ -809,24 +986,24 @@ export function mount(root, {
     lastEvalT = t;
     const ts = t - T0; // Thời gian tương đối từ mốc Hồi I (Bìa Trước bắt đầu tan hạt ở t = 5.20s)
 
-    // 1. Nền phòng trưng bày tối sâu dần sau quyển sách đang lơ lửng
+    // 1. Nền phòng trưng bày tối sâu cực êm dần trong suốt 2 vòng bay -> 0 giật ánh sáng khi vào cắt cảnh!
     if (backdropEl) {
-      const bgU = easeInOutSine(clamp((t - 0.16) / 1.25, 0, 1)) * 0.74
-        + easeInOutSine(clamp((t - 4.65) / 1.85, 0, 1)) * 0.26;
+      const bgU = easeInOutSine(clamp((t - 0.15) / 3.15, 0, 1)) * 0.44
+        + easeInOutSine(clamp((t - 4.55) / 3.05, 0, 1)) * 0.56;
       backdropEl.style.opacity = (epilogueFired ? 1 : bgU).toFixed(3);
     }
 
-    if (t >= 0.08 && !letterboxFired) {
+    if (t >= 0.02 && !letterboxFired) {
       letterboxFired = true;
       sceneEl.classList.add("is-letterboxed");
     }
 
-    // Âm thanh bay 2 vòng quanh sách & rã hạt pha lê Rê trưởng
-    if (t >= 0.44 && !orbit1SoundFired) {
+    // Âm thanh bay 2 vòng quanh sách (nối liền nhịp gập sách) & rã hạt pha lê Rê trưởng
+    if (t >= 0.06 && !orbit1SoundFired) {
       orbit1SoundFired = true;
       if (!silent) SFX.orbitWhoosh?.(0);
     }
-    if (t >= 2.55 && !orbit2SoundFired) {
+    if (t >= 2.35 && !orbit2SoundFired) {
       orbit2SoundFired = true;
       if (!silent) SFX.orbitWhoosh?.(1);
     }
@@ -836,32 +1013,33 @@ export function mount(root, {
     }
 
     // 2. Hồi 0 (0.00s -> 5.20s) & Hồi I (5.20s -> 8.05s):
-    //    Khối sách bìa cứng 3D nâng lên không trọng lực, đón 2 vòng camera rồi tan mượt từ Bìa Trước
+    //    Nâng sách không trọng lực song song ngay đầu vòng bay 1 -> dừng im tuyệt đối tại t=5.20s khớp 100% hạt!
     const dissolveP = easeInOutSine(clamp(ts / 2.85, 0, 1));
     const chargeGlow = t < T0 + 0.75
       ? easeInOutSine(clamp((t - 4.55) / 0.62, 0, 1)) * (1 - smoothstep(T0 + 0.05, T0 + 0.68, t))
       : 0;
+    const studioMix = easeInOutSine(clamp(t / 1.15, 0, 1));
 
     if (dissolveP < 0.998) {
-      if (t < 0.48) {
-        const liftU = easeInOutCubic(clamp(t / 0.48, 0, 1));
-        closedBook.group.position.set(lerp(bookX0, 0, liftU), lerp(bookY0, BOOK_HERO_Y, liftU), 0);
-        closedBook.group.rotation.set(lerp(0, BOOK_HERO_RX, liftU), 0, 0);
-      } else if (t < T0) {
-        // Bồng bềnh không trọng lực dịu nhẹ trong 2 vòng bay -> đứng im tuyệt đối tại t=5.20s khớp 100% vị trí 13.5k hạt!
-        const floatFade = Math.sin(clamp((t - 0.48) / 4.44, 0, 1) * Math.PI);
-        closedBook.group.position.set(0, BOOK_HERO_Y + Math.sin(t * 2.05) * 0.032 * floatFade, 0);
+      if (t < T0) {
+        const liftU = easeOutCubic(clamp(t / 0.78, 0, 1));
+        const floatFade = Math.sin(clamp(t / 4.88, 0, 1) * Math.PI);
+        closedBook.group.position.set(
+          lerp(bookX0, 0, liftU),
+          lerp(bookY0, BOOK_HERO_Y, liftU) + Math.sin(t * 2.05) * 0.030 * floatFade,
+          0
+        );
         closedBook.group.rotation.set(
-          BOOK_HERO_RX + Math.sin(t * 1.40) * 0.024 * floatFade,
+          lerp(0, BOOK_HERO_RX, liftU) + Math.sin(t * 1.40) * 0.022 * floatFade,
           0,
-          Math.cos(t * 1.15) * 0.022 * floatFade
+          Math.cos(t * 1.15) * 0.020 * floatFade
         );
       } else {
         closedBook.group.position.set(0, BOOK_HERO_Y, 0);
         closedBook.group.rotation.set(BOOK_HERO_RX, 0, 0);
       }
     }
-    closedBook.setDissolve(dissolveP, chargeGlow, t);
+    closedBook.setDissolve(dissolveP, chargeGlow, t, studioMix);
 
     if (ts >= 2.85 && !bookDissolvedFired) {
       bookDissolvedFired = true;
@@ -1262,12 +1440,19 @@ export function mount(root, {
 
   function skipToEpilogue() {
     isFrozenSeek = false;
+    webglHost.style.transition = "none";
+    webglHost.style.opacity = "1";
     const epT = T0 + 18.4;
     startTimeMs = performance.now() - epT * 1000;
     finishToEpilogue(true);
+    if (!takeoverFired) {
+      takeoverFired = true;
+      onWebGLTakeover?.();
+    }
     evaluateSceneAt(epT, 0.016, { snapCamera: true, silent: true });
     requestAnimationFrame(() => {
       if (!destroyed) {
+        webglHost.style.transition = "";
         refreshSpacerRect();
         evaluateCameraGoal(epT, portraitScale(), desiredPos, desiredLook);
         camera.position.copy(desiredPos);
@@ -1324,7 +1509,7 @@ export function mount(root, {
 
     closedBook.group.position.set(bookX0, bookY0, 0);
     closedBook.group.rotation.set(0, 0, 0);
-    closedBook.setDissolve(0, 0, 0);
+    closedBook.setDissolve(0, 0, 0, 0);
 
     chest.setSolidOpacity(0);
     padlock.setSolidOpacity(0);
@@ -1490,11 +1675,40 @@ export function mount(root, {
   }
 
   /* ========================================================================
-     9. Bắt đầu chạy hoặc đóng băng khung hình theo chế độ
+     9. Bắt đầu chạy, Chế độ Đóng Sách Liên Tục (Frame 0 = Gập Sách) hoặc Seek
      ======================================================================== */
+  let handoverDone = false;
+
+  function completeHandover(rect = null) {
+    if (destroyed || handoverDone || epilogueFired) return;
+    handoverDone = true;
+    applyHandoverRect(rect || (typeof getBookRect === "function" ? getBookRect() : null));
+    webglHost.style.transition = "none";
+    webglHost.style.opacity = "1";
+
+    evaluateSceneAt(0, 0.016, { snapCamera: true, silent: true });
+    renderer.render(scene, camera);
+    if (!takeoverFired) {
+      takeoverFired = true;
+      onWebGLTakeover?.();
+    }
+
+    const now = performance.now();
+    startTimeMs = now;
+    lastTickMs = now;
+    renderer.setAnimationLoop(renderFrame);
+    requestAnimationFrame(() => {
+      if (!destroyed) webglHost.style.transition = "";
+    });
+  }
+
+  onReadyController?.({ completeHandover, skipToEpilogue });
+
   if (initialSeekSec !== null && Number.isFinite(initialSeekSec)) {
+    handoverDone = true;
     seekAndFreeze(initialSeekSec);
   } else if (profile.reduceMotion) {
+    handoverDone = true;
     const epT = T0 + 18.4;
     finishToEpilogue(false);
     evaluateSceneAt(epT, 0.016, { snapCamera: true, silent: true });
@@ -1513,17 +1727,19 @@ export function mount(root, {
         }
       }
     });
-  } else {
+  } else if (awaitHandover) {
+    // Khởi động ngay lớp điện ảnh (letterbox, phụ đề mở đầu, nút Bỏ qua) ngay lúc trang sách cuối đang gập đóng!
+    // Canvas WebGL đã tiền biên dịch xong & ẩn ở opacity=0, chờ đúng mili-giây bìa chạm -180° để nhận đà bay 2 vòng!
     setSkip?.(skipToEpilogue);
-    evaluateSceneAt(0, 0.016, { snapCamera: true, silent: true });
-    renderer.render(scene, camera);
-    takeoverFired = true;
-    onWebGLTakeover?.();
-
-    const now = performance.now();
-    startTimeMs = now;
-    lastTickMs = now;
-    renderer.setAnimationLoop(renderFrame);
+    webglHost.style.transition = "none";
+    webglHost.style.opacity = "0";
+    letterboxFired = true;
+    setCaption("Trang cuối khép lại — quyển sách từ từ nâng lên giữa ánh đèn ấm...");
+    requestAnimationFrame(() => {
+      if (!destroyed && !epilogueFired) sceneEl.classList.add("is-letterboxed");
+    });
+  } else {
+    completeHandover(null);
   }
 
   /* ========================================================================
@@ -1572,4 +1788,4 @@ export function mount(root, {
   };
 }
 
-window.GiaiFinale3D = { isSupported, setPreloadedImages, mount };
+window.GiaiFinale3D = { isSupported, setPreloadedImages, prepareStandby, isStandbyReady, disposeStandby, mount };

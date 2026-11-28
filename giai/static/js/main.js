@@ -200,6 +200,19 @@
     return finale3dLoadPromise;
   }
 
+  let standbyTimer = 0;
+  function scheduleFinaleStandby(delayMs = 200) {
+    clearTimeout(standbyTimer);
+    standbyTimer = setTimeout(() => {
+      if (bookMode !== "open" || spreadIdx !== SPREADS.length - 1 || reduceMotion) return;
+      warmFinale3D().then((api) => {
+        if (bookMode === "open" && spreadIdx === SPREADS.length - 1 && api && typeof api.prepareStandby === "function") {
+          api.prepareStandby({ width: innerWidth, height: innerHeight });
+        }
+      });
+    }, delayMs);
+  }
+
   function preloadForSpread(idx) {
     // Luôn nạp sẵn chương hiện tại (nếu có cảnh) và chương kế tiếp để mở cảnh tức thì
     if (idx <= 3) {
@@ -214,6 +227,10 @@
     } else if (idx >= 8) {
       preloadChapterAssets(4, { urgent: true });
       warmFinale3D();
+      // Khi người đọc tới Trang cuối (Chương 5): tiền dựng & tiền biên dịch ngầm toàn bộ WebGL theo từng frame rảnh!
+      if (idx === SPREADS.length - 1) {
+        scheduleFinaleStandby(160);
+      }
     }
   }
 
@@ -326,6 +343,7 @@
   let autoGateTimer = 0;
   let finaleCode = "333";
   let isBusy = false;            // Đang trong hoạt cảnh tự động (mở bìa, khói, tự lật sau khi giải đúng)
+  let closingAnim = null;        // Trạng thái đóng sách đồng bộ 1 vòng lặp rAF duy nhất (0 xung đột camera, 0 giật!)
 
   let spread = { L: null, R: null };
 
@@ -780,10 +798,26 @@
       leafSt.dragSlideX = nextX;
       cam.x.t = nextX;
       cam.omega = 14;
-    } else if (pageDrag.mode === "turnNext" || pageDrag.mode === "closeFinale") {
+    } else if (pageDrag.mode === "turnNext") {
       const p = clamp(-dx / span, 0, 1);
       pageDrag.progress = p;
       applyLeafTransform(-p * 180);
+    } else if (pageDrag.mode === "closeFinale") {
+      const p = clamp(-dx / span, 0, 1);
+      pageDrag.progress = p;
+      applyLeafTransform(-p * 180);
+      // Người dùng chỉ cần khởi động thao tác đóng trang (vượt ngưỡng nhẹ 20%) -> lập tức kích hoạt hoạt ảnh liên tục không giật!
+      if (p >= 0.20) {
+        const curDeg = leafSt.deg;
+        const degVel = clamp((pageDrag.vx / Math.max(180, pageWidth())) * 180, -780, -180);
+        const dragPid = pageDrag.id;
+        pageDrag = null;
+        leafSt.dragSlideX = null;
+        el.viewport.classList.remove("is-dragging");
+        try { el.viewport.releasePointerCapture(dragPid); } catch (_) {}
+        startContinuousFinaleFromLeaf({ startDeg: curDeg, startDegVel: degVel, leafAlreadyPrepared: true });
+        return;
+      }
     } else if (pageDrag.mode === "turnPrev") {
       const p = clamp(dx / span, 0, 1);
       pageDrag.progress = p;
@@ -850,26 +884,11 @@
     }
 
     if (d.mode === "closeFinale") {
-      const commit = d.progress > 0.24 || d.vx < -320;
+      const commit = d.progress > 0.10 || d.vx < -180;
       if (commit) {
-        isBusy = true;
-        cancelAutoGate();
-        el.hud.classList.remove("is-visible");
-        warmFinale3D();
-        bookMode = "transition";
-        SFX.bookClose();
-        FX.pageSparkles(innerWidth * 0.5, innerHeight * 0.48, -1);
-        setCamTarget(finaleClosedBookShot(), { omega: 4.8, zeta: 0.98 });
-        const degVel = clamp((d.vx / Math.max(180, pageWidth())) * 180, -720, -180);
-        await settleLeafSpring(leafSt.deg, -180, degVel, () => {
-          el.book.classList.remove("is-closing-cover");
-          el.book.classList.add("is-closed", "is-back-closed");
-          closedSt.mode = "settle";
-          closedSt.ry = closedSt.targetRy = 180;
-          closedSt.rx = closedSt.targetRx = 0;
-          closedSt.rz = closedSt.targetRz = 0;
-        });
-        await launchGrandFinale({ alreadyClosedBook: true });
+        const curDeg = leafSt.deg;
+        const degVel = clamp((d.vx / Math.max(180, pageWidth())) * 180, -780, -180);
+        await startContinuousFinaleFromLeaf({ startDeg: curDeg, startDegVel: degVel, leafAlreadyPrepared: true });
       } else {
         isBusy = true;
         await settleLeafSpring(leafSt.deg, 0, 140, () => {
@@ -1140,22 +1159,59 @@
       leafLift = Math.sin(p * Math.PI);
     }
 
-    stepSpring(cam.x, dt, cam.omega, cam.zeta);
-    stepSpring(cam.y, dt, cam.omega, cam.zeta);
-    stepSpring(cam.scale, dt, cam.omega, cam.zeta);
-    stepSpring(cam.rx, dt, cam.omega, cam.zeta);
-    stepSpring(cam.ry, dt, cam.omega, cam.zeta);
-    stepSpring(cam.rz, dt, cam.omega, cam.zeta);
+    // Khi đang trong hoạt cảnh đóng trang nối liền cinematic: chạy chung 1 vòng lặp rAF duy nhất (0 xung đột, 0 giật!)
+    if (closingAnim) {
+      const a = closingAnim;
+      if (a.gen !== runGen || el.viewport.classList.contains("is-dissolved")) {
+        closingAnim = null;
+        a.resolve();
+      } else {
+        const u = clamp((now - a.tStart) / a.durMs, 0, 1);
+        const u2 = u * u;
+        const u3 = u2 * u;
+        const leafF = clamp((u3 - 2 * u2 + u) * a.k0 + (-2 * u3 + 3 * u2) + (u3 - u2) * a.k1, 0, 1);
+        applyLeafTransform(a.fromDeg + a.deltaDeg * leafF);
+
+        const camU = u < 0.5 ? 4 * u3 : 1 - Math.pow(-2 * u + 2, 3) * 0.5;
+        snapSpring(cam.x, a.c0.x + (a.c1.x - a.c0.x) * camU);
+        snapSpring(cam.y, a.c0.y + (a.c1.y - a.c0.y) * camU);
+        snapSpring(cam.scale, a.c0.scale + (a.c1.scale - a.c0.scale) * camU);
+        snapSpring(cam.rx, a.c0.rx + (a.c1.rx - a.c0.rx) * camU);
+        snapSpring(cam.ry, a.c0.ry + (a.c1.ry - a.c0.ry) * camU);
+        snapSpring(cam.rz, a.c0.rz + (a.c1.rz - a.c0.rz) * camU);
+
+        if (u >= 1) {
+          closingAnim = null;
+          a.resolve();
+          // Nếu bàn giao WebGL vừa ẩn xong viewport trong callback -> dừng cập nhật DOM ngay frame này!
+          if (el.viewport.classList.contains("is-dissolved")) {
+            requestAnimationFrame(renderLoop);
+            return;
+          }
+        }
+      }
+    }
+
+    const isDirectClosing = Boolean(closingAnim);
+
+    if (!isDirectClosing) {
+      stepSpring(cam.x, dt, cam.omega, cam.zeta);
+      stepSpring(cam.y, dt, cam.omega, cam.zeta);
+      stepSpring(cam.scale, dt, cam.omega, cam.zeta);
+      stepSpring(cam.rx, dt, cam.omega, cam.zeta);
+      stepSpring(cam.ry, dt, cam.omega, cam.zeta);
+      stepSpring(cam.rz, dt, cam.omega, cam.zeta);
+    }
 
     // 2. Độ nghiêng & nhịp thở tự nhiên gắn theo vận tốc lướt ngang (giống xoay ánh mắt người)
-    const velHeadRy = clamp(-cam.x.v * 0.0085, -5.5, 5.5);
-    const velBreathScale = -clamp(Math.abs(cam.x.v) * 0.000075, 0, 0.045);
+    const velHeadRy = isDirectClosing ? 0 : clamp(-cam.x.v * 0.0085, -5.5, 5.5);
+    const velBreathScale = isDirectClosing ? 0 : -clamp(Math.abs(cam.x.v) * 0.000075, 0, 0.045);
 
     // Khi đang kéo lật tờ giấy: camera lùi nhẹ tự nhiên theo góc nâng tờ giấy rồi êm ái về trang đọc
-    const turnScale = -leafLift * (isMobile() ? 0.2 : 0.075);
-    const turnRx = leafLift * (isMobile() ? 9.5 : 6.0);
-    const turnRy = leafLift * (pageDrag && pageDrag.mode === "turnPrev" ? 4.5 : -4.5);
-    const turnXBias = isMobile() && leafSt.active && bookMode === "open"
+    const turnScale = isDirectClosing ? 0 : -leafLift * (isMobile() ? 0.2 : 0.075);
+    const turnRx = isDirectClosing ? 0 : leafLift * (isMobile() ? 9.5 : 6.0);
+    const turnRy = isDirectClosing ? 0 : leafLift * (pageDrag && pageDrag.mode === "turnPrev" ? 4.5 : -4.5);
+    const turnXBias = !isDirectClosing && isMobile() && leafSt.active && bookMode === "open"
       ? -cam.x.p * leafLift * 0.55
       : 0;
 
@@ -1466,18 +1522,27 @@
     if (unmountScene) { unmountScene(); unmountScene = null; }
     setCornerReplay(null);
     setCornerSkip(null);
-    el.theater.classList.add("is-scene-active");
+    const instant = Boolean(opts && opts.instantHandover);
+    el.theater.classList.toggle("is-finale-live", instant);
+    el.theater.classList.toggle("is-scene-active", !instant);
+    el.theater.classList.remove("is-finale-dissolved");
     el.hud.classList.remove("is-visible");
     el.sceneRoot.setAttribute("aria-hidden", "false");
+    el.sceneRoot.classList.toggle("is-instant", instant);
     unmountScene = mountFn(el.sceneRoot, { ...opts, setReplay: setCornerReplay, setSkip: setCornerSkip });
-    requestAnimationFrame(() => el.sceneRoot.classList.add("is-active"));
+    if (instant) {
+      el.sceneRoot.classList.add("is-active");
+    } else {
+      requestAnimationFrame(() => el.sceneRoot.classList.add("is-active"));
+    }
   }
 
   async function clearChapterScene() {
     setCornerReplay(null);
     FX.setAmbientPaused?.(false);
-    el.sceneRoot.classList.remove("is-active");
-    el.theater.classList.remove("is-scene-active");
+    el.sceneRoot.classList.remove("is-instant", "is-active");
+    el.theater.classList.remove("is-scene-active", "is-finale-live", "is-finale-dissolved");
+    el.viewport.classList.remove("is-instant");
     await sleep(660);
     if (unmountScene) { unmountScene(); unmountScene = null; }
     el.sceneRoot.setAttribute("aria-hidden", "true");
@@ -1731,86 +1796,198 @@
   }
 
   async function closeBookToFinale() {
+    await startContinuousFinaleFromLeaf({ startDeg: 0, startDegVel: -165, leafAlreadyPrepared: false });
+  }
+
+  function predictedClosedBookRect(shot = finaleClosedBookShot()) {
+    const pw = pageWidth();
+    const ph = pageHeight();
+    const s = shot.scale;
+    // Khớp chính xác phép chiếu perspective: 2200px với mặt Bìa Sau nổi +thick/2 (~14px) -> 0 forced layout reflow!
+    const persp = 2200 / (2200 - 14 * s);
+    const w = pw * s * persp;
+    const h = ph * s * persp;
+    const left = (innerWidth - w) * 0.5;
+    const top = (innerHeight - h) * 0.5;
+    return { left, top, right: left + w, bottom: top + h, width: w, height: h };
+  }
+
+  /* ========================================================================
+     Cú máy One-Take 60fps Không Giật: Đóng Quyển Sách = FRAME 0 của Cinematic Sequence
+     - Toàn bộ WebGLRenderer, PMREM, Texture, 13.5k hạt & PSO đã được tiền dựng ngầm
+       theo từng frame rảnh từ lúc người đọc mở Trang 20–21 (prepareStandby)!
+     - Ngay khi kích hoạt (bấm nút hoặc kéo nhẹ trang 21): chi phí main-thread < 1.5ms,
+       không chặn khung hình đầu tiên, nối thẳng 1 vòng lặp rAF sang 2 vòng bay 3D!
+     ======================================================================== */
+  async function startContinuousFinaleFromLeaf({ startDeg = 0, startDegVel = -165, leafAlreadyPrepared = false } = {}) {
     if (isBusy) return;
     isBusy = true;
     const gen = runGen;
     cancelAutoGate();
+    clearTimeout(standbyTimer);
     el.hud.classList.remove("is-visible");
-    warmFinale3D();
+    bookMode = "transition";
 
-    // Thống nhất 1 kịch bản điện ảnh: luôn gập đóng trọn vẹn tờ cuối sang mặt Bìa Sau (trang 23) giữa khung hình
-    setSpreadPages(20, 21);
+    // 1. Chuẩn bị tờ bìa cuối ngay ở đúng góc hiện tại (0 cấp phát nặng)
     clearViewportDissolveMask();
-    el.viewport.classList.remove("is-dissolved", "is-behind");
+    el.viewport.classList.remove("is-instant", "is-dissolved", "is-behind");
     el.book.classList.remove("is-closed", "is-back-closed");
     el.book.classList.add("is-closing-cover");
-    beginLeafDragForward({ L: 23, R: null });
-    await nextFrame();
-    await nextFrame();
-    if (gen !== runGen) return;
+    if (!leafAlreadyPrepared) {
+      setSpreadPages(20, 21);
+      beginLeafDragForward({ L: 23, R: null });
+      applyLeafTransform(startDeg);
+    }
 
-    bookMode = "transition";
-    setCamTarget(finaleClosedBookShot(), { omega: 4.6, zeta: 0.98 });
+    // 2. KÍCH HOẠT NGAY ánh đèn điện ảnh, tan bụi nền & tiếng đóng sách ở Frame 0!
+    el.theater.classList.add("is-finale-live");
     SFX.bookClose();
-    FX.pageSparkles(innerWidth * 0.5, innerHeight * 0.48, -1);
+    FX.setAmbientPaused?.(true);
 
-    await settleLeafSpring(0, -180, -155, () => {
+    const c1 = finaleClosedBookShot();
+    const targetRect = predictedClosedBookRect(c1);
+
+    // 3. KHÔNG BAO GIỜ chặn Frame 0 để dựng WebGL!
+    //    - Nếu gói standby đã dựng sẵn xong (< 1ms): mount tức thì (hiện ngay letterbox, phụ đề & nút Bỏ qua!)
+    //    - Nếu người dùng bấm quá nhanh lúc standby đang dựng dở: cho chạy nốt theo các frame rảnh song song trong lúc bìa đang gập!
+    let controller = null;
+    let mountedEarly = false;
+    const apiNow = window.GiaiFinale3D;
+    const standbyReadyNow = Boolean(apiNow && typeof apiNow.isStandbyReady === "function" && apiNow.isStandbyReady());
+
+    const mountEarlyWithStandby = () => {
+      if (mountedEarly || gen !== runGen || el.viewport.classList.contains("is-dissolved")) return;
+      mountedEarly = true;
+      mountFinaleSceneNow({
+        gen,
+        awaitHandover: true,
+        initialSeekSec: null,
+        fixedBookRect: targetRect,
+        onReadyController: (ctrl) => { controller = ctrl; },
+      });
+    };
+
+    let standbyPromise = null;
+    if (standbyReadyNow) {
+      mountEarlyWithStandby();
+    } else {
+      standbyPromise = warmFinale3D().then((api) => {
+        if (!api || gen !== runGen) return false;
+        if (typeof api.prepareStandby === "function") {
+          return api.prepareStandby({ width: innerWidth, height: innerHeight }).then((ok) => {
+            if (ok && closingAnim && gen === runGen) {
+              // Gói standby vừa dựng xong giữa chừng lúc bìa đang gập -> gắn ngay (<1ms) trước khi bìa đóng hẳn!
+              mountEarlyWithStandby();
+            }
+            return ok;
+          });
+        }
+        return false;
+      });
+    }
+
+    // 4. Chạy chuyển động Cubic Hermite gập bìa + căn camera đồng bộ trong CÙNG 1 vòng lặp renderLoop duy nhất!
+    const fromDeg = clamp(startDeg, -179.5, 0);
+    const deltaDeg = -180 - fromDeg;
+    const remainRatio = Math.abs(deltaDeg) / 180;
+    const closeDur = reduceMotion ? 0 : clamp(0.22 + remainRatio * 0.54, 0.26, 0.76);
+
+    const c0 = {
+      x: cam.x.p,
+      y: cam.y.p,
+      scale: cam.scale.p,
+      rx: cam.rx.p,
+      ry: cam.ry.p,
+      rz: cam.rz.p,
+    };
+
+    const finishHandoverNow = () => {
+      applyLeafTransform(-180);
+      el.leaf.classList.remove("is-turning");
+      el.leafShadeF.style.opacity = "0";
+      el.leafShadeB.style.opacity = "0";
+      leafSt.active = false;
       el.book.classList.remove("is-closing-cover");
       el.book.classList.add("is-closed", "is-back-closed");
       closedSt.mode = "settle";
       closedSt.ry = closedSt.targetRy = 180;
       closedSt.rx = closedSt.targetRx = 0;
       closedSt.rz = closedSt.targetRz = 0;
-    });
-    if (gen !== runGen) return;
+      el.closed.style.transform = "rotateX(0deg) rotateY(180deg) rotateZ(0deg)";
+      snapCam(c1);
+      el.camera.style.transform =
+        `translate3d(${c1.x.toFixed(2)}px, ${c1.y.toFixed(2)}px, 0) ` +
+        `scale(${Math.max(0.5, c1.scale).toFixed(4)}) rotateX(0deg) rotateY(0deg) rotateZ(0deg)`;
 
-    await launchGrandFinale({ alreadyClosedBook: true });
-  }
+      if (mountedEarly && controller) {
+        // Dùng tọa độ toán học đã khớp chính xác (<0.5px) -> 0 forced layout reflow trên frame bàn giao!
+        controller.completeHandover(targetRect);
+        return true;
+      }
+      return false;
+    };
 
-  async function launchGrandFinale({ alreadyClosedBook = false, initialSeekSec = null } = {}) {
-    if (isBusy && !alreadyClosedBook) return;
-    isBusy = true;
-    const gen = runGen;
-    cancelAutoGate();
-    el.hud.classList.remove("is-visible");
-
-    // Giữ khối sách bìa cứng đóng ở chính diện Bìa Sau để bàn giao 1:1 sang WebGL 3D (0 nhấp nháy, 0 lệch khung)
-    bookMode = "transition";
-    clearViewportDissolveMask();
-    el.viewport.classList.remove("is-dissolved", "is-behind");
-    el.book.classList.remove("is-closing-cover", "is-awakening");
-    el.book.classList.add("is-closed", "is-back-closed");
-    closedSt.mode = "settle";
-    closedSt.ry = closedSt.targetRy = 180;
-    closedSt.rx = closedSt.targetRx = 0;
-    closedSt.rz = closedSt.targetRz = 0;
-
-    if (initialSeekSec !== null) {
-      snapCam(finaleClosedBookShot());
+    if (closeDur > 0.01) {
+      const k0 = clamp((startDegVel * closeDur) / deltaDeg, 0.35, 1.65);
+      await new Promise((resolve) => {
+        closingAnim = {
+          gen,
+          tStart: performance.now(),
+          durMs: closeDur * 1000,
+          fromDeg,
+          deltaDeg,
+          k0,
+          k1: 0.35,
+          c0,
+          c1,
+          resolve: () => {
+            if (gen === runGen && !el.viewport.classList.contains("is-dissolved")) {
+              finishHandoverNow();
+            }
+            resolve();
+          },
+        };
+      });
     } else {
-      setCamTarget(finaleClosedBookShot(), { omega: 5.4, zeta: 0.98 });
+      finishHandoverNow();
     }
 
-    // Nạp sẵn module WebGL Three.js + ảnh bìa/rương trước khi bàn giao Frame 0
-    const moduleReady = Promise.race([warmFinale3D(), new Promise((r) => setTimeout(r, 1800))]);
-    await Promise.all([initialSeekSec === null ? sleep(220) : nextFrame(), moduleReady]);
-    if (gen !== runGen) return;
-    await nextFrame();
-    if (gen !== runGen) return;
+    if (gen !== runGen || el.viewport.classList.contains("is-dissolved")) {
+      closingAnim = null;
+      isBusy = false;
+      return;
+    }
 
+    // Nhánh dự phòng duy nhất nếu người dùng kích hoạt ngay lúc vừa mở trang & gói standby chưa kịp xong
+    if (standbyPromise) {
+      await Promise.race([standbyPromise, new Promise((r) => setTimeout(r, 1500))]);
+    }
+    if (gen !== runGen || el.viewport.classList.contains("is-dissolved")) {
+      isBusy = false;
+      return;
+    }
+    if (mountedEarly && controller) {
+      controller.completeHandover(targetRect);
+    } else {
+      mountFinaleSceneNow({ gen, awaitHandover: false, initialSeekSec: null, fixedBookRect: targetRect });
+    }
+    isBusy = false;
+  }
+
+  function mountFinaleSceneNow({ gen, awaitHandover = false, initialSeekSec = null, fixedBookRect = null, onReadyController = null } = {}) {
     const dissolveBookNow = () => {
       if (gen !== runGen) return;
       clearViewportDissolveMask();
       el.viewport.classList.add("is-dissolved");
       el.book.classList.remove("is-awakening");
+      el.theater.classList.add("is-finale-dissolved");
       FX.setAmbientPaused?.(true);
     };
 
-    // Khi sân khấu WebGL dựng xong khung đầu tiên của quyển sách 3D -> ẩn sách DOM ngay để không chồng hình
     const handleWebGLTakeover = () => {
       if (gen !== runGen) return;
       clearViewportDissolveMask();
-      el.viewport.classList.add("is-dissolved", "is-behind");
+      el.viewport.classList.add("is-instant", "is-dissolved", "is-behind");
       el.book.classList.remove("is-awakening");
       FX.setAmbientPaused?.(true);
     };
@@ -1865,8 +2042,8 @@
     const prepareBookForReplay = (meta = {}) => {
       if (gen !== runGen) return;
       if (meta && meta.isWebGL) {
-        // Trong chế độ WebGL, sách 3D đóng tự khởi chạy lại ngay từ Frame 0 -> giữ DOM sách ẩn sạch sẽ
-        el.viewport.classList.add("is-dissolved", "is-behind");
+        el.theater.classList.remove("is-finale-dissolved");
+        el.viewport.classList.add("is-instant", "is-dissolved", "is-behind");
         FX.setAmbientPaused?.(true);
         return;
       }
@@ -1882,9 +2059,18 @@
       SFX.finaleWindup();
     };
 
+    const hasWebGLFinale = Boolean(
+      window.GiaiFinale3D &&
+      typeof window.GiaiFinale3D.mount === "function" &&
+      (!window.GiaiFinale3D.isSupported || window.GiaiFinale3D.isSupported())
+    );
+
     mountChapterScene(SCENES.mountFinale, {
       code: finaleCode,
-      getBookRect: getClosedBookRect,
+      instantHandover: hasWebGLFinale,
+      awaitHandover: hasWebGLFinale && awaitHandover,
+      onReadyController,
+      getBookRect: fixedBookRect ? () => fixedBookRect : getClosedBookRect,
       onWebGLTakeover: handleWebGLTakeover,
       onDissolveUpdate: applyBookDissolveFrame,
       onBookDissolve: dissolveBookNow,
@@ -1894,8 +2080,10 @@
       onAdmire: (admiring) => {
         clearViewportDissolveMask();
         el.book.classList.remove("is-awakening");
+        el.viewport.classList.remove("is-instant");
         FX.setAmbientPaused?.(!admiring);
         if (admiring) {
+          el.theater.classList.remove("is-finale-dissolved");
           el.book.classList.add("is-closed", "is-back-closed");
           bookMode = "closed-back";
           closedSt.mode = "backSway";
@@ -1909,6 +2097,34 @@
         }
       },
     });
+  }
+
+  async function launchGrandFinale({ alreadyClosedBook = false, initialSeekSec = null } = {}) {
+    if (isBusy && !alreadyClosedBook) return;
+    isBusy = true;
+    const gen = runGen;
+    cancelAutoGate();
+    el.hud.classList.remove("is-visible");
+
+    bookMode = "transition";
+    clearViewportDissolveMask();
+    el.viewport.classList.remove("is-instant", "is-dissolved", "is-behind");
+    el.book.classList.remove("is-closing-cover", "is-awakening");
+    el.book.classList.add("is-closed", "is-back-closed");
+    closedSt.mode = "settle";
+    closedSt.ry = closedSt.targetRy = 180;
+    closedSt.rx = closedSt.targetRx = 0;
+    closedSt.rz = closedSt.targetRz = 0;
+    el.closed.style.transform = "rotateX(0deg) rotateY(180deg) rotateZ(0deg)";
+    snapCam(finaleClosedBookShot());
+
+    const moduleReady = Promise.race([warmFinale3D(), new Promise((r) => setTimeout(r, 1800))]);
+    await Promise.all([nextFrame(), moduleReady]);
+    if (gen !== runGen) { isBusy = false; return; }
+    await nextFrame();
+    if (gen !== runGen) { isBusy = false; return; }
+
+    mountFinaleSceneNow({ gen, awaitHandover: false, initialSeekSec });
     isBusy = false;
   }
 
@@ -1917,6 +2133,9 @@
      ======================================================================== */
   async function replayAll() {
     ++runGen;
+    closingAnim = null;
+    clearTimeout(standbyTimer);
+    window.GiaiFinale3D?.disposeStandby?.();
     cancelAutoGate();
     clearActiveSolution();
     setCornerSkip(null);
@@ -1931,7 +2150,8 @@
     bookMode = "closed-front";
 
     clearViewportDissolveMask();
-    el.viewport.classList.remove("is-behind", "is-dissolved", "is-draggable", "is-dragging");
+    el.viewport.classList.remove("is-instant", "is-behind", "is-dissolved", "is-draggable", "is-dragging");
+    el.theater.classList.remove("is-finale-live", "is-finale-dissolved", "is-scene-active");
     el.book.classList.add("is-closed");
     el.book.classList.remove("is-back-closed", "is-opening-cover", "is-closing-cover", "is-awakening");
     el.hud.classList.remove("is-visible");
@@ -2085,7 +2305,10 @@
         spreadIdx = SPREADS.length - 1;
         if (autoClose && seekSec === null) {
           jumpToOpenSpread(SPREADS.length - 1, "right");
-          setTimeout(() => { closeBookToFinale(); }, 160);
+          // Nạp & tiền dựng ngầm gói WebGL (giống người đọc thật đang đọc Trang 21) rồi kích hoạt cú đóng 60fps
+          warmFinale3D()
+            .then((api) => api?.prepareStandby?.({ width: innerWidth, height: innerHeight }))
+            .then(() => { setTimeout(() => { closeBookToFinale(); }, 120); });
           return;
         }
         el.book.classList.add("is-closed", "is-back-closed");

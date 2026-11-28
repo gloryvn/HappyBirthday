@@ -1395,7 +1395,7 @@
   padding: 0;
 }
 
-/* Lớp nền sân khấu trưng bày mờ dần vào khi sách tan, giữ sách 3D rõ nét ở Hồi I */
+/* Lớp nền sân khấu trưng bày ấm đồng bộ ánh đèn phòng đọc, tối sâu dần êm ái khi sách bay & tan hạt */
 .finale-backdrop {
   position: absolute;
   inset: 0;
@@ -1404,7 +1404,7 @@
   opacity: 0;
   will-change: opacity;
   background:
-    radial-gradient(84% 72% at 50% 42%, rgba(30, 42, 56, 0.62), rgba(14, 12, 10, 0.92) 56%, rgba(5, 4, 4, 0.99) 100%);
+    radial-gradient(84% 72% at 50% 42%, rgba(38, 30, 22, 0.56), rgba(14, 12, 10, 0.92) 56%, rgba(5, 4, 4, 0.99) 100%);
 }
 
 .finale-scene.is-epilogue .finale-backdrop {
@@ -1445,7 +1445,7 @@
   z-index: 5;
   pointer-events: none;
   will-change: transform, opacity;
-  transition: transform 0.72s var(--ease-out), opacity 0.7s ease;
+  transition: transform 1.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.9s ease;
 }
 
 .finale-letterbox--top {
