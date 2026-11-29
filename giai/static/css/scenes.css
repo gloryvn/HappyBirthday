@@ -1477,7 +1477,6 @@
 .finale-scene.is-admiring .finale-cv,
 .finale-scene.is-admiring .finale-webgl-host,
 .finale-scene.is-admiring .finale-stage-wrap,
-.finale-scene.is-admiring .finale-caption,
 .finale-scene.is-admiring .finale-letterbox {
   opacity: 0 !important;
   pointer-events: none;
@@ -1737,32 +1736,6 @@
 @keyframes chest-beam-steady {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.91; }
-}
-
-/* Phụ đề tường thuật ở chân sân khấu trước khi hiện thẻ lưu chiểu */
-.finale-caption {
-  position: absolute;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(30px, 6.4vh, 58px));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 6;
-  margin: 0;
-  padding: 6px 14px;
-  max-width: min(88vw, 540px);
-  text-align: center;
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: clamp(13px, 1.5vw, 15px);
-  letter-spacing: 0.03em;
-  color: rgba(240, 233, 220, 0.92);
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.55s ease;
-}
-
-.finale-caption.is-visible {
-  opacity: 1;
 }
 
 /* Bố cục Epilogue trên máy tính: Rương mở rực sáng bên trái, phiếu lưu chiểu bên phải */

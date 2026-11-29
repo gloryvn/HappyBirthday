@@ -2615,9 +2615,6 @@ window.GiaiScenes = (() => {
 
         <canvas class="finale-cv finale-cv--front" id="finale-cv-front" aria-hidden="true"></canvas>
 
-        <!-- Dòng kể chuyện mảnh nhẹ nhàng chạy dưới đáy sân khấu khi đang chiếu -->
-        <p class="finale-caption" id="finale-caption" aria-live="polite"></p>
-
         <div class="finale-admire-bar">
           <button class="pill-btn" id="finale-back-card" type="button">Hiện lại chiếc rương</button>
         </div>
@@ -2646,7 +2643,6 @@ window.GiaiScenes = (() => {
     const rimCorePaths = Array.from(root.querySelectorAll("#chest-rim-trace-core path"));
     const haspGlintEl = root.querySelector("#hasp-glint");
     const lockGlintEl = root.querySelector("#lock-glint");
-    const captionEl = root.querySelector("#finale-caption");
     const cardEl = root.querySelector("#finale-card");
     const dialStrips = [0, 1, 2].map((i) => root.querySelector(`#dial-strip-${i}`));
     const wheelGlints = [0, 1, 2].map((i) => root.querySelector(`#wheel-glint-${i}`));
@@ -2875,7 +2871,6 @@ window.GiaiScenes = (() => {
     let backCanvasClearedInEpilogue = false;
     let currentViewBox = [...BASE_VIEW];
     let lastViewBoxStr = "";
-    let currentCaptionText = "";
     let cachedStageBox = { left: 0, top: 0, width: 800, height: 600 };
 
     // Con lắc siêu nhỏ cho ổ khóa hồng & độ nhấn cận cảnh khi từng vòng số chốt đúng 3·3·3
@@ -3078,13 +3073,6 @@ window.GiaiScenes = (() => {
       blush: Math.random() < 0.45,
       alpha: rand(0.46, 0.84),
     }));
-
-    function setCaption(txt) {
-      if (currentCaptionText === txt) return;
-      currentCaptionText = txt;
-      captionEl.textContent = txt;
-      captionEl.classList.toggle("is-visible", Boolean(txt));
-    }
 
     function applyDialTransform(idx, pos) {
       const strip = dialStrips[idx];
@@ -3916,7 +3904,6 @@ window.GiaiScenes = (() => {
       if (epilogueFired || destroyed) return;
       epilogueFired = true;
       setSkip?.(null);
-      setCaption("");
 
       bookEmbers = [];
       activeDissolveRing = null;
@@ -4112,14 +4099,6 @@ window.GiaiScenes = (() => {
       }
       if (t >= 13.05 && !epilogueFired) {
         finishToEpilogue(true);
-      }
-
-      if (!epilogueFired) {
-        if (t < 2.2) setCaption("Trang cuối khép lại — những dòng chữ khẽ tan thành bụi vàng bay lên...");
-        else if (t < 5.2) setCaption("Ánh sáng hội tụ, phác nên dáng hình chiếc rương Hoa Hạnh Nhân...");
-        else if (t < 6.9) setCaption("Ánh nhìn khẽ tiến lại gần ổ khóa hồng mang bí mật cuối cùng...");
-        else if (t < 10.75) setCaption(`Từng vòng số khẽ xoay về đúng mật mã ${targetDigits.join(" · ")}...`);
-        else setCaption("Lẫy khóa bật mở — ánh sáng dịu dàng tỏa ra từ lòng rương.");
       }
 
       drawCanvasStage(now, dt, macroFocus);

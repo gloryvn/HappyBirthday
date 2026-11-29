@@ -1,16 +1,16 @@
 /* ==========================================================================
    GIẢI 3D — Sân khấu Cao trào WebGL / Three.js Điện Ảnh One-Take (finaleStage.js)
-   Kịch bản 7 hồi liền mạch từ 1 nguồn đồng hồ duy nhất (t tính bằng giây, tổng ~23.0s):
-     Hồi 0   (0.00s – 5.20s): Bàn giao 1:1 sách bìa cứng 3D đóng (Bìa Sau) -> Nâng không trọng lực
-                              -> Camera bay 2 vòng đầy đủ (900°) khoe gáy nhũ vàng & xấp giấy
-                              -> Hãm tốc đáp chính diện Bìa Trước "Giải" & bừng sáng viền vàng
-     Hồi I   (5.20s – 8.05s): Bìa Trước tan chảy mượt như lụa (v(0)=0) thành 13.5k hạt chấm mịn
-     Hồi II  (7.15s – 10.15s): Hai dải lụa hạt hội tụ ghép thành chiếc rương Hoa Hạnh Nhân 3D
-     Hồi III (9.75s – 12.58s): Luồng chấm hồng-lam ghép thành ổ khóa hồng "tree" trên khoen dọc chrome
-     Hồi IV  (12.60s – 20.40s): Xoay số hồi hộp 3·3·3 (suýt lố 3.42) -> bấm cò xanh -> 0.16s im bặt
-                                -> bật gập cổng xanh carabiner -36.7° -> tháo đặt bàn & lật chốt mây
-     Hồi V   (20.40s – 23.00s): Hé sáng khe nắp 0.78s (~8.5°), rồi bung nắp Hoa Hạnh Nhân 45° + cánh hoa 3D
-     Hồi VI  (23.00s+): Epilogue cân đối cùng thẻ lưu chiểu + thị sai chuột nhẹ (tắt hoàn toàn morphPoints)
+   Kịch bản 6 hồi siêu mượt 60fps (16.000 hạt, t tính bằng giây, tổng ~44.1s):
+     Hồi 0   (0.00s – 6.40s): Bàn giao 1:1 sách bìa cứng 3D đóng -> Quyển sách xoay đúng 4 vòng (1440°)
+                              và tan dần ngay lúc xoay thành 16.000 hạt sáng xoắn ốc ngân hà 3D
+     Hồi I   (6.95s – 15.85s): Tinh vân kết tụ CHẬM RÃI 3 tầng (5.65s) thành Chiếc Bánh Kem Sinh Nhật 3D
+                              (Đĩa vàng lượn sóng -> 2 tầng kem ngà & sốt hồng chảy -> 5 ngọn nến lung linh)
+                              + 3.65s bay vòng cung 3/4 quanh bánh kem -> Làn gió sao điều ước quét ngang
+     Hồi II  (16.40s – 26.00s): Ghép TỪNG CHỮ SỐ "15 - 12 - 2009" (6.80s) theo đúng thứ tự Ngày (1->5)
+                              -> Tháng (1->2) -> Năm (2->0->0->9) kèm ánh lóe & chuông hộp nhạc từng số + 2.8s ngắm
+     Hồi III (26.00s – 33.60s): Bung 2 dải lụa trôi chậm (4.40s) ghép Chiếc Rương & (3.40s) Ổ Khóa Hồng
+     Hồi IV  (33.80s – 41.50s): Xoay số hồi hộp 3·3·3 (suýt lố 3.42) -> bấm cò xanh -> bật cổng carabiner -36.7°
+     Hồi V–VI (41.50s – 44.10s+): Hé sáng khe nắp 0.78s -> bung nắp Hoa Hạnh Nhân 45° + cánh hoa 3D -> Epilogue
    ========================================================================== */
 import * as THREE from "three";
 import {
@@ -29,7 +29,7 @@ import {
   createAdaptiveDprGuard,
   createReadingRoomEnvMap,
   teardownRenderer,
-} from "./utils.js";
+} from "./utils.js?v=20261129g";
 import {
   buildClosedBookTextures,
   buildAlmondLidTexture,
@@ -47,12 +47,12 @@ import {
   createPadlockAssembly,
   createInstancedAlmondPetals,
   buildFinaleParticleSystems,
-} from "./models.js?v=20261128h";
+} from "./models.js?v=20261129g";
 import {
   createMorphParticleMaterial,
   createAmbientDustMaterial,
   createSparkParticleMaterial,
-} from "./shaders.js?v=20261128h";
+} from "./shaders.js?v=20261129g";
 
 function esc(str) {
   return String(str).replace(/[&<>"']/g, (c) => ({
@@ -159,42 +159,38 @@ function buildStageAssemblies(core, textures) {
   const bookW = 2.32;
   const bookH = bookW * 1.418;
   const bookT = 0.28;
-  const BOOK_HERO_Y = 0.14;
-  const BOOK_HERO_RX = -0.04;
+  const BOOK_HERO_Y = 0.12;
+  const BOOK_HERO_RX = -0.07;
 
   const closedBook = createClosedBook3D(textures.closedBook, bookW, bookH, bookT);
-  closedBook.group.position.set(0, BOOK_HERO_Y, 0);
-  closedBook.group.rotation.set(BOOK_HERO_RX, 0, 0);
-  closedBook.group.updateMatrixWorld(true);
-  const bookDissolveMatrix = closedBook.group.matrixWorld.clone();
-
   closedBook.group.position.set(0, 0, 0);
   closedBook.group.rotation.set(0, 0, 0);
   closedBook.group.updateMatrixWorld(true);
   scene.add(closedBook.group);
 
-  return { chest, padlock, petals, closedBook, bookW, bookH, bookT, BOOK_HERO_Y, BOOK_HERO_RX, bookDissolveMatrix };
+  return { chest, padlock, petals, closedBook, bookW, bookH, bookT, BOOK_HERO_Y, BOOK_HERO_RX };
 }
 
 function buildStageParticles(core, textures, asm) {
   const { profile, dpr } = core;
-  const { chest, padlock, bookW, bookH, bookT, bookDissolveMatrix } = asm;
+  const { chest, padlock, bookW, bookH, bookT, BOOK_HERO_Y, BOOK_HERO_RX } = asm;
 
   const { morphGeo, sparkGeo, ambientGeo } = buildFinaleParticleSystems({
     morphCount: profile.morphCount,
     sparkCount: profile.sparkCount,
     ambientCount: profile.ambientCount,
-    bookMatrixWorld: bookDissolveMatrix,
     bookW,
     bookH,
     bookT,
     bookTextures: textures.closedBook,
     chest,
     padlock,
+    dateText: "15 - 12 - 2009",
     seed: 20261215,
   });
 
   const morphMat = createMorphParticleMaterial({ pixelRatio: dpr, pointScale: profile.pointScale });
+  morphMat.uniforms.u_bookHero.value.set(0, BOOK_HERO_Y, BOOK_HERO_RX);
   const morphPoints = new THREE.Points(morphGeo, morphMat);
   morphPoints.frustumCulled = false;
   morphPoints.renderOrder = 3;
@@ -218,14 +214,14 @@ function buildStageParticles(core, textures, asm) {
 function warmupAndResetBundle(core, asm, pts) {
   const { renderer, scene, camera } = core;
   const { closedBook, chest, padlock, petals } = asm;
-  const { ambientMat, morphPoints, sparkPoints } = pts;
+  const { morphMat, sparkMat, ambientMat, morphPoints, sparkPoints } = pts;
 
   camera.position.set(0, 0, -9.5);
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld(true);
 
-  // Tiền biên dịch shader + vẽ ấm 1 khung hình GPU PSO -> xóa sổ 100% khựng khi mở cắt cảnh & hóa rắn rương!
-  closedBook.setDissolve(0.5, 0.5, 0.5, 1.0);
+  // Tiền biên dịch shader + vẽ ấm 1 khung hình GPU PSO -> xóa sổ 100% khựng khi mở cắt cảnh & chuyển 4 chặng hạt!
+  closedBook.setDissolve(0.5, 0.5, 2.0, 1.0);
   chest.setSolidOpacity(0.5);
   padlock.setSolidOpacity(0.5);
   chest.innerGlowMat.uniforms.u_intensity.value = 0.5;
@@ -237,6 +233,10 @@ function warmupAndResetBundle(core, asm, pts) {
   padlock.alignGlintMat.opacity = 0.5;
   padlock.tableShadowMesh.visible = true;
   padlock.tableShadowMat.opacity = 0.5;
+  morphMat.uniforms.u_dissolveP.value = 0.6;
+  morphMat.uniforms.u_cakeP.value = 0.5;
+  morphMat.uniforms.u_dateP.value = 0.3;
+  sparkMat.uniforms.u_arrowShot.value = 0.5;
   ambientMat.uniforms.u_opacity.value = 0.5;
   morphPoints.visible = true;
   sparkPoints.visible = true;
@@ -257,6 +257,12 @@ function warmupAndResetBundle(core, asm, pts) {
   padlock.alignGlintMat.opacity = 0;
   padlock.tableShadowMesh.visible = false;
   padlock.tableShadowMat.opacity = 0;
+  morphMat.uniforms.u_dissolveP.value = 0;
+  morphMat.uniforms.u_cakeP.value = 0;
+  morphMat.uniforms.u_sweepWave.value = 0;
+  morphMat.uniforms.u_dateP.value = 0;
+  morphMat.uniforms.u_dateShimmer.value = -0.35;
+  sparkMat.uniforms.u_arrowShot.value = 0;
   ambientMat.uniforms.u_opacity.value = 0;
   renderer.render(scene, camera);
 }
@@ -343,6 +349,13 @@ export function prepareStandby({ width, height } = {}) {
       const asm = buildStageAssemblies(core, textures);
       st.bundle.asm = asm;
 
+      // Bảo đảm font Cormorant Garamond sẵn sàng trước khi lấy mẫu dãy số "15 - 12 - 2009"
+      if (document.fonts && document.fonts.ready) {
+        await Promise.race([
+          document.fonts.ready,
+          new Promise((r) => setTimeout(r, 380)),
+        ]);
+      }
       await nextAnimFrame();
       if (st.disposed) { disposeBundleResources(st.bundle); st.bundle = null; return false; }
       const pts = buildStageParticles(core, textures, asm);
@@ -438,8 +451,6 @@ export function mount(root, {
         </div>
       </div>
 
-      <p class="finale-caption" id="finale-caption" aria-live="polite"></p>
-
       <div class="finale-admire-bar">
         <button class="pill-btn" id="finale-back-card" type="button">Hiện lại chiếc rương</button>
       </div>
@@ -452,15 +463,16 @@ export function mount(root, {
   const scrollEl = root.querySelector("#finale-scroll");
   const spacerEl = root.querySelector("#finale-stage-spacer");
   const cardEl = root.querySelector("#finale-card");
-  const captionEl = root.querySelector("#finale-caption");
 
   /* ========================================================================
      2 & 3. Nhận ngay gói WebGL đã tiền dựng sẵn (<1ms!) hoặc dựng đồng bộ (nhánh debug ?t=N)
      ======================================================================== */
   let W = sceneEl.clientWidth || window.innerWidth;
   let H = sceneEl.clientHeight || window.innerHeight;
-  const T0 = 5.20; // Mốc bắt đầu Hồi I (sau khi bay 2 vòng quanh sách đáp chính diện Bìa Trước)
-  const END_THETA = 6.0 * Math.PI - 0.085; // Bắt đầu từ π (Bìa Sau) -> quay 2.5 vòng (900°) đáp chính diện Bìa Trước!
+  const SPIN_DUR = 6.40;        // Thời lượng 4 vòng xoay sách (1440° = 8π) vừa xoay vừa tan hạt hoàn toàn
+  const DISSOLVE_START = 0.55;  // Bắt đầu bóc hạt ánh sáng ngay trong vòng xoay 1
+  const DISSOLVE_DUR = 5.80;    // Tan hoàn toàn 100% ở t = 6.35s (cuối vòng xoay 4)
+  const T_UNLOCK_BASE = 26.30;  // Mốc gốc chuỗi Mở Khóa 3·3·3 (tu = t - T_UNLOCK_BASE; Bánh 1 ở 33.80s, Epilogue ở 44.10s!)
 
   let bundle = null;
   if (standbyState && standbyState.ready && !standbyState.disposed && standbyState.bundle) {
@@ -537,9 +549,12 @@ export function mount(root, {
     const ndcY = -(((rect.top + rect.height * 0.5) / H) * 2 - 1);
     bookX0 = clamp(-ndcX * visWAtBack * 0.5, -2.2, 2.2);
     bookY0 = clamp(ndcY * visHAtBack * 0.5, -1.8, 1.8);
+    morphMat.uniforms.u_bookOrigin.value.set(bookX0, bookY0, 0);
   }
 
   applyHandoverRect(typeof getBookRect === "function" ? getBookRect() : null);
+  morphMat.uniforms.u_bookOrigin.value.set(bookX0, bookY0, 0);
+  morphMat.uniforms.u_bookHero.value.set(0, BOOK_HERO_Y, BOOK_HERO_RX);
   camera.position.set(0, 0, -camR0);
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld(true);
@@ -582,78 +597,130 @@ export function mount(root, {
     return clamp(Math.max(needVisHByH, needVisHByW) / (2 * tanHalf) + frontDepthPad, 10.6, 28.0);
   }
 
-  // Đường cong Hermite liên tục quán tính: kế thừa ngay đà gập sách từ t=0 (m0=0.36) -> tăng tốc mượt -> hãm về 0°/s chính diện Bìa Trước!
-  function orbitMomentumEase(u, m0 = 0.36) {
-    const x = clamp(u, 0, 1);
+  // Đường cong Hermite 4 vòng xoay sách khớp 100% với bookSpinEase trong shaders.js (m0=0.55, m1=0.28)
+  function bookSpinEase(s) {
+    const x = clamp(s, 0, 1);
     const x2 = x * x;
     const x3 = x2 * x;
-    return m0 * (x3 - 2 * x2 + x) + (-2 * x3 + 3 * x2);
+    return -1.17 * x3 + 1.62 * x2 + 0.55 * x;
   }
 
   function evaluateCameraGoal(t, pz, outPos, outLook) {
     const tanHalf = Math.tan((FOV * Math.PI) / 360);
-    const orbitFitR = clamp(
-      Math.max(bookH / (0.58 * 2 * tanHalf), bookW / (0.74 * 2 * tanHalf * Math.max(0.32, camera.aspect))),
-      8.4,
-      14.2
+    const aspectSafe = Math.max(0.32, camera.aspect);
+    const fitDist = (fw, fh, lo, hi) => clamp(
+      Math.max(fh / (2 * tanHalf), fw / (2 * tanHalf * aspectSafe)),
+      lo,
+      hi
     );
-    const orbitBaseR = Math.max(camR0, orbitFitR);
-    const heroR = orbitBaseR * 0.91;
-    const heroY = 0.22;
 
-    if (t < 4.65) {
-      // Hồi 0A–0B: Nối TRỰC TIẾP đà gập đóng sách tại t=0 -> vừa nâng sách vừa bay liền 2 vòng đầy đủ (900°) đáp chính diện Bìa Trước!
-      // 0 dừng nghỉ, 0 khựng giữa đóng sách và vòng bay!
-      const u = clamp(t / 4.65, 0, 1);
-      const liftU = easeOutCubic(clamp(t / 0.78, 0, 1));
-      const theta = lerp(Math.PI, END_THETA, orbitMomentumEase(u, 0.36));
-      const env = Math.sin(u * Math.PI);
-      const baseR = lerp(camR0, orbitBaseR * 0.93, easeInOutSine(u));
-      const r = baseR + orbitBaseR * (env * 0.14 - Math.sin(u * Math.PI * 2.0) * 0.04) * liftU;
-      const elevY = lerp(0, heroY, easeInOutSine(u)) + (Math.sin(u * Math.PI * 2.0) * 1.12 * Math.pow(env, 0.55) + env * 0.24) * liftU;
+    const spinFrontZ = fitDist(5.0, 4.6, 8.9, 19.5);
+    const cakeCamZ = fitDist(5.30, 4.35, 8.6, 19.8);
+    const dateCamZ = fitDist(7.85, 3.10, 9.4, 29.0);
+
+    if (t < 2.55) {
+      // Hồi 0A: Nối thẳng đà gập đóng sách tại t=0 -> lướt vòng cung êm từ Bìa Sau (-Z) sang chính diện (+Z)
+      const u = clamp(t / 2.55, 0, 1);
+      const ue = easeInOutCubic(u);
+      const theta = lerp(Math.PI, 0.0, ue);
+      const r = lerp(camR0, spinFrontZ, easeInOutSine(u)) + Math.sin(u * Math.PI) * 0.85;
+      const elevY = lerp(0.0, 0.24, ue) + Math.sin(u * Math.PI) * 0.42;
+      const liftU = easeOutCubic(clamp(t / 1.05, 0, 1));
       outPos.set(Math.sin(theta) * r, elevY, Math.cos(theta) * r);
       outLook.set(0, lerp(0, BOOK_HERO_Y, liftU), 0);
       return;
     }
 
-    if (t < T0) {
-      // Hồi 0C: Đáp uy nghi chính diện Bìa Trước "Giải" & siết nhẹ chuẩn bị khoảnh khắc hóa hạt
-      const u = easeInOutSine(clamp((t - 4.65) / (T0 - 4.65), 0, 1));
-      const r = orbitBaseR * lerp(0.93, 0.91, u);
-      outPos.set(Math.sin(END_THETA) * r, heroY, Math.cos(END_THETA) * r);
-      outLook.set(0, BOOK_HERO_Y, 0);
+    if (t < SPIN_DUR) {
+      // Hồi 0B: Sách hoàn tất vòng xoay 2-3-4 và tan rã hoàn toàn -> nâng góc 3/4 nhìn xuống chuẩn bị đón Bánh Kem 3D!
+      const u = easeInOutSine(clamp((t - 2.55) / (SPIN_DUR - 2.55), 0, 1));
+      const az = lerp(0.0, -0.32, u);
+      const r = lerp(spinFrontZ, cakeCamZ, u);
+      const y = lerp(0.24, 1.55, u);
+      outPos.set(Math.sin(az) * r, y, Math.cos(az) * r);
+      outLook.set(0, lerp(BOOK_HERO_Y, 0.08, u), 0);
       return;
     }
 
-    const ts = t - T0;
+    if (t < 12.20) {
+      // Hồi I-a (6.40–12.20s): Bay chậm góc 3/4 cao khi 3 tầng bánh kem & 5 ngọn nến từ từ kết hình!
+      const u = easeInOutSine(clamp((t - SPIN_DUR) / (12.20 - SPIN_DUR), 0, 1));
+      const az = lerp(-0.32, -0.22, u);
+      const r = cakeCamZ * lerp(1.0, 0.94, u);
+      const y = lerp(1.55, 1.72, u);
+      outPos.set(Math.sin(az) * r, y, Math.cos(az) * r);
+      outLook.set(0.0, 0.08, 0.0);
+      return;
+    }
+
+    if (t < 15.85) {
+      // Hồi I-b (12.20–15.85s): Vòng cung 3D 46° (-13° -> +33°) ngắm trọn bánh kem 2 tầng & 5 ngọn lửa nến lung linh!
+      const u = easeInOutSine(clamp((t - 12.20) / (15.85 - 12.20), 0, 1));
+      const az = lerp(-0.22, 0.58, u);
+      const r = cakeCamZ * (0.94 - Math.sin(u * Math.PI) * 0.04);
+      const y = lerp(1.72, 1.38, u) + Math.sin(u * Math.PI) * 0.20;
+      outPos.set(Math.sin(az) * r, y, Math.cos(az) * r);
+      outLook.set(0.0, 0.08, 0.0);
+      return;
+    }
+
+    if (t < 17.20) {
+      // Làn gió điều ước từ 5 ngọn nến đưa camera mượt sang khung dãy số "15 - 12 - 2009"
+      const u = easeInOutCubic(clamp((t - 15.85) / (17.20 - 15.85), 0, 1));
+      const az = lerp(0.58, -0.13, u);
+      const r = lerp(cakeCamZ * 0.94, dateCamZ, u);
+      const y = lerp(1.38, 0.22, u);
+      outPos.set(Math.sin(az) * r, y, Math.cos(az) * r);
+      outLook.set(0.0, lerp(0.08, 0.10, u), 0.0);
+      return;
+    }
+
+    if (t < 25.50) {
+      // Hồi II: Ghép từng chữ số "15 - 12 - 2009" theo thứ tự Ngày -> Tháng -> Năm + Giữ ngắm thị sai 3D
+      const u = easeInOutSine(clamp((t - 17.20) / (25.50 - 17.20), 0, 1));
+      const az = lerp(-0.13, 0.105, u);
+      const r = dateCamZ * (1.0 - Math.sin(u * Math.PI) * 0.035);
+      const y = lerp(0.22, 0.28, u);
+      outPos.set(Math.sin(az) * r, y, Math.cos(az) * r);
+      outLook.set(0.0, 0.10, 0.0);
+      return;
+    }
+
+    if (t < 26.90) {
+      // Nhịp cầu nối mượt từ dãy số "15 - 12 - 2009" bung 2 dải lụa vào khung ghép Chiếc Rương
+      const u = easeInOutCubic(clamp((t - 25.50) / (26.90 - 25.50), 0, 1));
+      outPos.set(
+        lerp(Math.sin(0.105) * dateCamZ, -1.05, u),
+        lerp(0.28, 1.35, u),
+        lerp(Math.cos(0.105) * dateCamZ, 9.35 * pz, u)
+      );
+      outLook.set(0, lerp(0.10, 0.05, u), 0);
+      return;
+    }
+
     const padlockZ = CHEST_DIMS.depth * 0.5 + 0.18;
-    const macroDist = Math.max(2.90, 1.85 / (2 * tanHalf * Math.max(0.32, camera.aspect)));
+    const macroDist = Math.max(2.90, 1.85 / (2 * tanHalf * aspectSafe));
     const macroZ = padlockZ + macroDist;
     const approachZ = padlockZ + macroDist * 1.24;
     const leftObliqueX = -0.31 * macroDist;
     const leftObliqueZ = padlockZ + macroDist * 0.96;
     const detachCamZ = padlockZ + macroDist * 1.56;
 
-    if (ts < 2.25) {
-      // Hồi I: Bìa Trước tan mượt thành 13.5k hạt, camera lùi nhẹ mở toàn cảnh dải lụa hạt
-      const u = easeInOutSine(clamp(ts / 2.25, 0, 1));
-      outPos.set(
-        lerp(Math.sin(END_THETA) * heroR, -1.05, u),
-        lerp(heroY, 1.35, u),
-        lerp(Math.cos(END_THETA) * heroR, 9.35 * pz, u)
-      );
-      outLook.set(0, lerp(BOOK_HERO_Y, 0.05, u), 0);
-    } else if (ts < 4.95) {
-      // Hồi II: Lượn góc 3/4 khi đám mây chấm mịn hội tụ thành chiếc rương
-      const u = easeInOutCubic(clamp((ts - 2.25) / 2.70, 0, 1));
+    if (t < 30.50) {
+      // Hồi III-a: Lượn góc 3/4 chậm rãi (3.60s) khi đám mây chấm mịn hội tụ thành chiếc rương Hoa Hạnh Nhân
+      const u = easeInOutCubic(clamp((t - 26.90) / (30.50 - 26.90), 0, 1));
       vP0.set(-1.05, 1.35, 9.35 * pz);
       vP1.set(-2.35, 2.30, 8.00 * pz);
       vP2.set(-1.68, 1.95, 7.35 * pz);
       evalQuadBezier3(vP0, vP1, vP2, u, outPos);
       outLook.set(0, lerp(0.05, -0.02, u), lerp(0, 0.16, u));
-    } else if (ts < 7.45) {
-      // Hồi III: Tiến êm gần lại khoen bạc nơi ổ khóa hồng đang ghép từ các chấm nhỏ
-      const u = easeInOutCubic(clamp((ts - 4.95) / 2.50, 0, 1));
+      return;
+    }
+
+    const ts = t - T_UNLOCK_BASE;
+    if (ts < 7.45) {
+      // Hồi III-b (30.50–33.75s): Tiến êm chậm rãi lại khoen bạc nơi ổ khóa hồng đang kết hình từ hạt sáng
+      const u = easeInOutCubic(clamp((t - 30.50) / (T_UNLOCK_BASE + 7.45 - 30.50), 0, 1));
       vP0.set(-1.68, 1.95, 7.35 * pz);
       vP1.set(-0.52, 0.60, lerp(7.35 * pz, approachZ, 0.52));
       vP2.set(0.45, -0.26, approachZ);
@@ -757,6 +824,11 @@ export function mount(root, {
   let orbit1SoundFired = false;
   let orbit2SoundFired = false;
   let dissolveShimmerFired = false;
+  let sagFormSoundFired = false;
+  let arrowShotSoundFired = false;
+  let dateRevealSoundFired = false;
+  let dateDigitsFired = 0; // Đếm từng chữ số trong 8 số (1, 5, 1, 2, 2, 0, 0, 9) đã vang chuông hộp nhạc
+  const DATE_CHIME_TIMES = [17.55, 18.15, 19.24, 19.83, 20.92, 21.41, 21.90, 22.39];
   let bookDissolvedFired = false;
   let chestRevealFired = false;
   let lockFormSoundFired = false;
@@ -770,7 +842,6 @@ export function mount(root, {
   let lidCrackFired = false;
   let chestBloomFired = false;
   let epilogueFired = false;
-  let currentCaption = "";
 
   let pendAngle = 0;
   let pendVel = 0;
@@ -802,13 +873,6 @@ export function mount(root, {
     ambientMat.uniforms.u_pixelRatio.value = dpr;
     sparkMat.uniforms.u_pixelRatio.value = dpr;
   });
-
-  function setCaption(txt) {
-    if (currentCaption === txt) return;
-    currentCaption = txt;
-    captionEl.textContent = txt;
-    captionEl.classList.toggle("is-visible", Boolean(txt));
-  }
 
   /* Nhịp A: Xoay 3 trụ bánh răng số tăng tiến bất đối xứng tạo hồi hộp tối đa:
      - Bánh 0 (7.50–8.45s): quay nhanh, chốt gọn dứt khoát tại 3
@@ -926,7 +990,6 @@ export function mount(root, {
     if (epilogueFired || destroyed) return;
     epilogueFired = true;
     setSkip?.(null);
-    setCaption("");
 
     sceneEl.classList.add("is-letterboxed", "is-epilogue");
     if (backdropEl) backdropEl.style.opacity = "1";
@@ -984,12 +1047,12 @@ export function mount(root, {
   function evaluateSceneAt(t, dt, { snapCamera = false, silent = false } = {}) {
     if (destroyed) return;
     lastEvalT = t;
-    const ts = t - T0; // Thời gian tương đối từ mốc Hồi I (Bìa Trước bắt đầu tan hạt ở t = 5.20s)
+    const ts = t - T_UNLOCK_BASE; // Thời gian tương đối cho chuỗi Mở Khóa 3·3·3 (Bánh 1 ở t = 31.90s, Epilogue ở 42.20s)
 
-    // 1. Nền phòng trưng bày tối sâu cực êm dần trong suốt 2 vòng bay -> 0 giật ánh sáng khi vào cắt cảnh!
+    // 1. Nền phòng trưng bày tối sâu cực êm dần trong suốt 4 vòng xoay -> 0 giật ánh sáng khi vào cắt cảnh!
     if (backdropEl) {
-      const bgU = easeInOutSine(clamp((t - 0.15) / 3.15, 0, 1)) * 0.44
-        + easeInOutSine(clamp((t - 4.55) / 3.05, 0, 1)) * 0.56;
+      const bgU = easeInOutSine(clamp((t - 0.15) / 2.85, 0, 1)) * 0.46
+        + easeInOutSine(clamp((t - 2.65) / 3.15, 0, 1)) * 0.54;
       backdropEl.style.opacity = (epilogueFired ? 1 : bgU).toFixed(3);
     }
 
@@ -998,72 +1061,97 @@ export function mount(root, {
       sceneEl.classList.add("is-letterboxed");
     }
 
-    // Âm thanh bay 2 vòng quanh sách (nối liền nhịp gập sách) & rã hạt pha lê Rê trưởng
-    if (t >= 0.06 && !orbit1SoundFired) {
+    // Âm thanh đồng bộ từng hồi chậm rãi (cùng giọng Rê trưởng với giai.mp3)
+    if (t >= 0.08 && !orbit1SoundFired) {
       orbit1SoundFired = true;
-      if (!silent) SFX.orbitWhoosh?.(0);
+      if (!silent) SFX.bookSpinDissolve?.(0);
     }
-    if (t >= 2.35 && !orbit2SoundFired) {
+    if (t >= 2.85 && !orbit2SoundFired) {
       orbit2SoundFired = true;
-      if (!silent) SFX.orbitWhoosh?.(1);
+      if (!silent) SFX.bookSpinDissolve?.(1);
     }
-    if (t >= T0 - 0.04 && !dissolveShimmerFired) {
+    if (t >= 1.20 && !dissolveShimmerFired) {
       dissolveShimmerFired = true;
       if (!silent) SFX.bookDissolveShimmer?.();
     }
+    if (t >= 7.15 && !sagFormSoundFired) {
+      sagFormSoundFired = true;
+      if (!silent) SFX.sagittariusForm?.();
+    }
+    if (t >= 15.85 && !arrowShotSoundFired) {
+      arrowShotSoundFired = true;
+      if (!silent) SFX.starArrowRelease?.();
+    }
+    // Chuông hộp nhạc Rê trưởng khẽ vang theo ĐÚNG từng chữ số Ngày (1,5) -> Tháng (1,2) -> Năm (2,0,0,9)!
+    while (dateDigitsFired < DATE_CHIME_TIMES.length && t >= DATE_CHIME_TIMES[dateDigitsFired]) {
+      const k = dateDigitsFired;
+      dateDigitsFired += 1;
+      if (!silent) SFX.dateDigitChime?.(k);
+    }
+    if (t >= 22.55 && !dateRevealSoundFired) {
+      dateRevealSoundFired = true;
+      if (!silent) SFX.dateRevealChord?.();
+    }
 
-    // 2. Hồi 0 (0.00s -> 5.20s) & Hồi I (5.20s -> 8.05s):
-    //    Nâng sách không trọng lực song song ngay đầu vòng bay 1 -> dừng im tuyệt đối tại t=5.20s khớp 100% hạt!
-    const dissolveP = easeInOutSine(clamp(ts / 2.85, 0, 1));
-    const chargeGlow = t < T0 + 0.75
-      ? easeInOutSine(clamp((t - 4.55) / 0.62, 0, 1)) * (1 - smoothstep(T0 + 0.05, T0 + 0.68, t))
+    // 2. Hồi 0 (0.00s -> 6.40s): Quyển sách xoay ĐÚNG 4 vòng (1440° = 8π) & tan dần thành 38.000 hạt sáng!
+    const dFrac = clamp((t - DISSOLVE_START) / DISSOLVE_DUR, 0, 1);
+    const dissolveP = dFrac > 0 ? Math.pow(dFrac, 1.12) : 0;
+    const chargeGlow = t < 2.35
+      ? easeInOutSine(clamp((t - 0.12) / 0.58, 0, 1)) * (1 - smoothstep(1.25, 2.30, t))
       : 0;
     const studioMix = easeInOutSine(clamp(t / 1.15, 0, 1));
 
     if (dissolveP < 0.998) {
-      if (t < T0) {
-        const liftU = easeOutCubic(clamp(t / 0.78, 0, 1));
-        const floatFade = Math.sin(clamp(t / 4.88, 0, 1) * Math.PI);
-        closedBook.group.position.set(
-          lerp(bookX0, 0, liftU),
-          lerp(bookY0, BOOK_HERO_Y, liftU) + Math.sin(t * 2.05) * 0.030 * floatFade,
-          0
-        );
-        closedBook.group.rotation.set(
-          lerp(0, BOOK_HERO_RX, liftU) + Math.sin(t * 1.40) * 0.022 * floatFade,
-          0,
-          Math.cos(t * 1.15) * 0.020 * floatFade
-        );
-      } else {
-        closedBook.group.position.set(0, BOOK_HERO_Y, 0);
-        closedBook.group.rotation.set(BOOK_HERO_RX, 0, 0);
-      }
+      const sSpin = clamp(t / SPIN_DUR, 0, 1);
+      const spinY = 8.0 * Math.PI * bookSpinEase(sSpin);
+      const liftU = easeOutCubic(clamp(t / 1.05, 0, 1));
+      closedBook.group.position.set(
+        lerp(bookX0, 0, liftU),
+        lerp(bookY0, BOOK_HERO_Y, liftU),
+        0
+      );
+      closedBook.group.rotation.set(
+        lerp(0, BOOK_HERO_RX, liftU),
+        spinY,
+        0
+      );
     }
     closedBook.setDissolve(dissolveP, chargeGlow, t, studioMix);
 
-    if (ts >= 2.85 && !bookDissolvedFired) {
+    if (t >= SPIN_DUR && !bookDissolvedFired) {
       bookDissolvedFired = true;
       onBookDissolve?.();
     }
 
-    // 3. Hồi II (7.15s -> 10.15s): Hai dải lụa hạt hội tụ ghép thành chiếc rương 3D
-    const chestP = clamp((ts - 1.95) / 2.70, 0, 1);
-    const chestSolid = easeInOutSine(clamp((ts - 4.10) / 0.85, 0, 1));
+    // Hồi I (6.95s -> 15.85s): Tinh vân nghỉ thở rồi kết tụ CHẬM RÃI 3 tầng (5.65s) thành Bánh Kem Sinh Nhật 3D
+    // -> Giữ ngắm 3.65s bay vòng cung 3/4 quanh 5 ngọn nến lung linh -> Làn gió sao điều ước quét ngang
+    const cakeP = clamp((t - 6.95) / 5.65, 0, 1);
+    const sweepWave = clamp((t - 15.85) / 1.40, 0, 1);
+    const arrowShot = clamp((t - 15.85) / 1.55, 0, 1);
 
-    if (ts >= 2.15 && !chestRevealFired) {
+    // Hồi II (16.40s -> 26.00s): Ghép TỪNG CHỮ SỐ trong 6.80s theo đúng thứ tự Ngày (1->5) -> Tháng (1->2) -> Năm (2->0->0->9)
+    // -> Giữ ngắm tỏa sáng 2.80s kèm làn sóng ánh kim lướt êm ngang dãy số
+    const dateP = clamp((t - 16.40) / 6.80, 0, 1);
+    const dateShimmer = lerp(-0.35, 1.35, clamp((t - 22.90) / 3.00, 0, 1));
+
+    // 3. Hồi III-a (26.00s -> 30.80s): Hai dải lụa hạt trôi CHẬM RÃI trong 4.40s ghép thành Chiếc Rương 3D
+    const chestP = clamp((t - 26.00) / 4.40, 0, 1);
+    const chestSolid = easeInOutSine(clamp((t - 29.35) / 1.45, 0, 1));
+
+    if (t >= 26.45 && !chestRevealFired) {
       chestRevealFired = true;
       if (!silent) SFX.chestReveal?.();
     }
 
-    // 4. Hồi III (9.75s -> 12.58s): Luồng hạt hồng-lam ghép thành ổ khóa "tree" theo 3 nhịp
-    const lockP = clamp((ts - 4.55) / 2.50, 0, 1);
-    const lockSolid = easeInOutSine(clamp((ts - 6.65) / 0.73, 0, 1));
+    // 4. Hồi III-b (29.90s -> 33.60s): Luồng hạt hồng-lam cuộn CHẬM RÃI trong 3.40s kết thành Ổ Khóa Hồng "tree"
+    const lockP = clamp((t - 29.90) / 3.40, 0, 1);
+    const lockSolid = easeInOutSine(clamp((t - 32.45) / 1.15, 0, 1));
 
-    if (ts >= 4.65 && !lockFormSoundFired) {
+    if (t >= 30.10 && !lockFormSoundFired) {
       lockFormSoundFired = true;
       if (!silent) SFX.stepChime?.(1);
     }
-    if (ts >= 6.80 && !lockSettleFired) {
+    if (t >= 32.75 && !lockSettleFired) {
       lockSettleFired = true;
       pendVel += 0.58;
       if (!silent) SFX.stepChime?.(2);
@@ -1256,6 +1344,10 @@ export function mount(root, {
     if (morphPoints.visible) {
       morphMat.uniforms.u_time.value = t;
       morphMat.uniforms.u_dissolveP.value = dissolveP;
+      morphMat.uniforms.u_cakeP.value = cakeP;
+      morphMat.uniforms.u_sweepWave.value = sweepWave;
+      morphMat.uniforms.u_dateP.value = dateP;
+      morphMat.uniforms.u_dateShimmer.value = dateShimmer;
       morphMat.uniforms.u_chestP.value = chestP;
       morphMat.uniforms.u_lockP.value = lockP;
       morphMat.uniforms.u_chestSolid.value = chestSolid;
@@ -1263,39 +1355,23 @@ export function mount(root, {
     }
 
     ambientMat.uniforms.u_time.value = t;
-    const orbitDust = smoothstep(2.15, 4.15, t) * 0.62 + smoothstep(5.05, 6.45, t) * 0.38;
-    ambientMat.uniforms.u_opacity.value = orbitDust * (epilogueFired ? 0.68 : lerp(0.90, 0.35, lockSuspense));
+    const cosmicDust = smoothstep(1.15, 3.65, t) * 0.65 + smoothstep(5.40, 7.20, t) * 0.35;
+    ambientMat.uniforms.u_opacity.value = cosmicDust * (epilogueFired ? 0.68 : lerp(0.92, 0.35, lockSuspense));
 
     sparkMat.uniforms.u_time.value = t;
     sparkMat.uniforms.u_dissolveP.value = dissolveP;
+    sparkMat.uniforms.u_arrowShot.value = arrowShot;
     sparkMat.uniforms.u_chestP.value = chestP;
     sparkMat.uniforms.u_lockP.value = lockP;
     sparkMat.uniforms.u_unlockBurst.value = unlockBurstU;
     sparkMat.uniforms.u_lidOpen.value = wideU;
 
-    // 8. Chuyển Epilogue ở mốc 23.00s (T0 + 17.80s)
+    // 8. Chuyển Epilogue ở mốc 44.10s (T_UNLOCK_BASE + 17.80s)
     if (ts >= 17.80 && !epilogueFired) {
       finishToEpilogue(false);
     }
 
-    // 9. Phụ đề dẫn chuyện bám sát từng nhịp từ đóng sách -> 2 vòng bay -> tan hạt -> mở khóa
-    if (!epilogueFired) {
-      if (t < 0.65) setCaption("Trang cuối khép lại — quyển sách từ từ nâng lên giữa ánh đèn ấm...");
-      else if (t < 2.65) setCaption("Một vòng nhìn lại cả hành trình gói gọn giữa hai tấm bìa cứng...");
-      else if (t < 4.70) setCaption("Ánh nhìn lướt trọn hai vòng, chậm rãi dừng lại trước bìa “Giải”...");
-      else if (t < 5.32) setCaption("Viền bìa khẽ bừng sáng ánh vàng — phép màu bắt đầu thức tỉnh...");
-      else if (ts < 2.40) setCaption("Tấm bìa trước khẽ tan mượt như lụa thành muôn ngàn hạt sáng...");
-      else if (ts < 4.85) setCaption("Hàng ngàn chấm sáng hội tụ, dần ghép nên chiếc rương Hoa Hạnh Nhân...");
-      else if (ts < 7.35) setCaption("Từng hạt sáng hồng khẽ đan lại, từ từ kết thành chiếc ổ khóa cuối cùng...");
-      else if (ts < 10.60) setCaption(`Từng vòng số chậm rãi xoay về đúng mật mã ${targetDigits.join(" · ")}...`);
-      else if (ts < 11.55) setCaption("Số cuối cùng khẽ dừng lại — chỉ còn một nhịp chốt duy nhất...");
-      else if (ts < 13.44) setCaption("Cả ba chữ số đã thẳng hàng — ấn sâu lẫy khóa bên hông...");
-      else if (ts < 15.18) setCaption("Tách! Thanh chốt xanh bật gập — ổ khóa rời khỏi khoen, chốt mây khẽ bật lên...");
-      else if (ts < 16.02) setCaption("Khe rương khẽ hé — một luồng ánh sáng vàng ấm bắt đầu rò rỉ...");
-      else setCaption("Nắp Hoa Hạnh Nhân mở rộng, tràn ngập ánh sáng dịu dàng từ lòng rương.");
-    }
-
-    // 10. Cập nhật Camera 3D: Quỹ đạo tròn 2 vòng chuẩn xác (không co bán kính), Dolly, FOV & Dutch Roll
+    // 9. Cập nhật Camera 3D: Quỹ đạo mượt C¹ xuyên suốt 6 hồi, Dolly, FOV & Dutch Roll
     const targetPunch = lockedCount * 0.28;
     if (snapCamera) {
       smoothPunch = targetPunch;
@@ -1316,8 +1392,8 @@ export function mount(root, {
     const pz = portraitScale();
     evaluateCameraGoal(t, pz, desiredPos, desiredLook);
 
-    if (snapCamera || t < T0) {
-      // Hồi 0 đã có đường cong C² siêu mượt giải tích -> bám trực tiếp để vòng bay 900° giữ nguyên bán kính!
+    if (snapCamera || t < SPIN_DUR) {
+      // Hồi 0 bám trực tiếp quỹ đạo giải tích để vòng cung 180° từ Bìa Sau sang Chính Diện giữ bán kính hoàn hảo!
       camera.position.copy(desiredPos);
       curLook.copy(desiredLook);
       epilogueOffsetBlend = epilogueFired ? 1 : 0;
@@ -1384,6 +1460,10 @@ export function mount(root, {
     orbit1SoundFired = false;
     orbit2SoundFired = false;
     dissolveShimmerFired = false;
+    sagFormSoundFired = false;
+    arrowShotSoundFired = false;
+    dateRevealSoundFired = false;
+    dateDigitsFired = 0;
     bookDissolvedFired = false;
     chestRevealFired = false;
     lockFormSoundFired = false;
@@ -1442,7 +1522,7 @@ export function mount(root, {
     isFrozenSeek = false;
     webglHost.style.transition = "none";
     webglHost.style.opacity = "1";
-    const epT = T0 + 18.4;
+    const epT = T_UNLOCK_BASE + 18.4;
     startTimeMs = performance.now() - epT * 1000;
     finishToEpilogue(true);
     if (!takeoverFired) {
@@ -1472,6 +1552,10 @@ export function mount(root, {
     orbit1SoundFired = false;
     orbit2SoundFired = false;
     dissolveShimmerFired = false;
+    sagFormSoundFired = false;
+    arrowShotSoundFired = false;
+    dateRevealSoundFired = false;
+    dateDigitsFired = 0;
     bookDissolvedFired = false;
     chestRevealFired = false;
     lockFormSoundFired = false;
@@ -1505,7 +1589,6 @@ export function mount(root, {
     cardEl.classList.remove("is-shown");
     sceneEl.classList.remove("is-epilogue", "is-letterboxed");
     if (backdropEl) backdropEl.style.opacity = "0";
-    setCaption("");
 
     closedBook.group.position.set(bookX0, bookY0, 0);
     closedBook.group.rotation.set(0, 0, 0);
@@ -1543,12 +1626,17 @@ export function mount(root, {
 
     morphPoints.visible = true;
     morphMat.uniforms.u_dissolveP.value = 0;
+    morphMat.uniforms.u_cakeP.value = 0;
+    morphMat.uniforms.u_sweepWave.value = 0;
+    morphMat.uniforms.u_dateP.value = 0;
+    morphMat.uniforms.u_dateShimmer.value = -0.35;
     morphMat.uniforms.u_chestP.value = 0;
     morphMat.uniforms.u_lockP.value = 0;
     morphMat.uniforms.u_chestSolid.value = 0;
     morphMat.uniforms.u_lockSolid.value = 0;
     ambientMat.uniforms.u_opacity.value = 0;
     sparkMat.uniforms.u_dissolveP.value = 0;
+    sparkMat.uniforms.u_arrowShot.value = 0;
     sparkMat.uniforms.u_chestP.value = 0;
     sparkMat.uniforms.u_lockP.value = 0;
     sparkMat.uniforms.u_unlockBurst.value = 0;
@@ -1709,7 +1797,7 @@ export function mount(root, {
     seekAndFreeze(initialSeekSec);
   } else if (profile.reduceMotion) {
     handoverDone = true;
-    const epT = T0 + 18.4;
+    const epT = T_UNLOCK_BASE + 18.4;
     finishToEpilogue(false);
     evaluateSceneAt(epT, 0.016, { snapCamera: true, silent: true });
     requestAnimationFrame(() => {
@@ -1728,13 +1816,12 @@ export function mount(root, {
       }
     });
   } else if (awaitHandover) {
-    // Khởi động ngay lớp điện ảnh (letterbox, phụ đề mở đầu, nút Bỏ qua) ngay lúc trang sách cuối đang gập đóng!
+    // Khởi động ngay lớp điện ảnh (letterbox, nút Bỏ qua) ngay lúc trang sách cuối đang gập đóng!
     // Canvas WebGL đã tiền biên dịch xong & ẩn ở opacity=0, chờ đúng mili-giây bìa chạm -180° để nhận đà bay 2 vòng!
     setSkip?.(skipToEpilogue);
     webglHost.style.transition = "none";
     webglHost.style.opacity = "0";
     letterboxFired = true;
-    setCaption("Trang cuối khép lại — quyển sách từ từ nâng lên giữa ánh đèn ấm...");
     requestAnimationFrame(() => {
       if (!destroyed && !epilogueFired) sceneEl.classList.add("is-letterboxed");
     });

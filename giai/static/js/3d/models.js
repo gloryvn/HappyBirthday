@@ -5,12 +5,16 @@
              & Bộ lấy mẫu bề mặt tối ưu (models.js)
    ========================================================================== */
 import * as THREE from "three";
-import { TAU, clamp, createRng, randRange } from "./utils.js";
+import { TAU, clamp, createRng, randRange } from "./utils.js?v=20261129g";
 import {
   createBookDissolveMaterial,
   createChestLightPlumeMaterial,
   createInnerTreasureGlowMaterial,
-} from "./shaders.js?v=20261128h";
+} from "./shaders.js?v=20261129g";
+import {
+  sampleBirthdayCake3D,
+  sampleDatePointCloud,
+} from "./constellation.js?v=20261129g";
 
 // Tỷ lệ đo 1:1 từ ảnh mẫu thật (3.76 x 2.52 x 1.40 thân thiếc đen, bo góc đứng mềm r=0.24)
 export const CHEST_DIMS = {
@@ -1339,13 +1343,13 @@ export function buildFinaleParticleSystems({
   morphCount,
   sparkCount,
   ambientCount = 220,
-  bookMatrixWorld,
   bookW,
   bookH,
   bookT = 0.28,
   bookTextures,
   chest,
   padlock,
+  dateText = "15 - 12 - 2009",
   seed = 20261215,
 }) {
   const rng = createRng(seed);
@@ -1378,7 +1382,7 @@ export function buildFinaleParticleSystems({
       ...p,
       partId: 0,
       assembleDelay: clamp(hNorm * 0.48 + edgeBoost + randRange(rng, 0, 0.10), 0, 0.58),
-      size: randRange(rng, 0.72, 1.25),
+      size: randRange(rng, 0.72, 1.24),
     });
   }
 
@@ -1389,7 +1393,7 @@ export function buildFinaleParticleSystems({
       ...p,
       partId: 1,
       assembleDelay: clamp(0.20 + xNorm * 0.50 + (isBlossom ? 0.12 : 0) + randRange(rng, -0.04, 0.06), 0.18, 0.86),
-      size: isBlossom ? randRange(rng, 0.90, 1.40) : randRange(rng, 0.72, 1.22),
+      size: isBlossom ? randRange(rng, 0.90, 1.38) : randRange(rng, 0.72, 1.20),
     });
   }
 
@@ -1398,7 +1402,7 @@ export function buildFinaleParticleSystems({
       ...p,
       partId: 2,
       assembleDelay: clamp(0.62 + randRange(rng, 0, 0.36), 0.60, 0.99),
-      size: randRange(rng, 0.78, 1.30),
+      size: randRange(rng, 0.78, 1.28),
     });
   }
 
@@ -1432,14 +1436,20 @@ export function buildFinaleParticleSystems({
     });
   }
 
-  // Lấy mẫu hạt trực tiếp trên cả 6 mặt khối sách bìa cứng 3D đóng:
-  // 68% Bìa Trước (mặt chính diện khi bắt đầu tan), 14% Bìa Sau, 10% Gáy vàng, 8% 3 cạnh ruột giấy!
+  // Trộn đều danh sách đích Rương/Ổ khóa (Fisher-Yates định danh) để dãy số "15 - 12 - 2009"
+  // tan mượt đồng đều từ trái sang phải thành cả dải lụa Rương lẫn dải lụa Ổ khóa hồng!
   const N = targets.length;
+  for (let i = N - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = targets[i];
+    targets[i] = targets[j];
+    targets[j] = tmp;
+  }
+
+  // Lấy mẫu hạt theo TỌA ĐỘ CỤC BỘ trên đủ 6 mặt khối sách 3D (cân đối 360° cho 4 vòng xoay!):
+  // 43% Bìa Trước (+Z), 37% Bìa Sau (-Z), 14% Gáy nhũ vàng (-X), 6% 3 cạnh ruột giấy
   const bookSamples = new Array(N);
-  const tmpV = new THREE.Vector3();
-  const tmpN = new THREE.Vector3();
   const tmpC = new THREE.Color();
-  const normalMat = new THREE.Matrix3().getNormalMatrix(bookMatrixWorld);
   const overhang = bookW * 0.022;
   const pageT = Math.max(0.04, bookT * 0.75);
 
@@ -1454,55 +1464,53 @@ export function buildFinaleParticleSystems({
     let ny = 0;
     let nz = 1;
 
-    if (faceRoll < 0.73) {
-      // Mặt Bìa Trước (+Z) — tập trung mật độ hạt cao nhất để sóng tan mượt như lụa
+    if (faceRoll < 0.43) {
+      // Mặt Bìa Trước (+Z)
       lx = (u - 0.5) * bookW;
       ly = (v - 0.5) * bookH;
       lz = bookT * 0.5 + 0.005;
       nx = 0; ny = 0; nz = 1;
       bookTextures.front.sampler(u, v, tmpC);
-    } else if (faceRoll < 0.88) {
+    } else if (faceRoll < 0.80) {
       // Mặt Bìa Sau (-Z)
       lx = (0.5 - u) * bookW;
       ly = (v - 0.5) * bookH;
       lz = -bookT * 0.5 - 0.005;
       nx = 0; ny = 0; nz = -1;
       bookTextures.back.sampler(u, v, tmpC);
-    } else if (faceRoll < 0.97) {
+    } else if (faceRoll < 0.94) {
       // Gáy vải buckram ép nhũ vàng (-X)
       lx = -bookW * 0.5 - 0.005;
       ly = (v - 0.5) * bookH;
       lz = (u - 0.5) * bookT;
       nx = -1; ny = 0; nz = 0;
       bookTextures.spine.sampler(u, v, tmpC);
-    } else if (faceRoll < 0.986) {
-      // Cạnh ruột giấy phải (+X) — tản mềm vào mép giấy để không tạo vạch chấm dọc khi nhìn chính diện
-      lx = bookW * 0.5 - overhang - rng() * 0.14;
+    } else if (faceRoll < 0.972) {
+      // Cạnh ruột giấy phải (+X)
+      lx = bookW * 0.5 - overhang - rng() * 0.12;
       ly = (v - 0.5) * (bookH - overhang * 2);
       lz = (0.5 - u) * pageT;
-      nx = 0.65; ny = 0.25; nz = 0.72;
+      nx = 0.85; ny = 0.18; nz = (rng() - 0.5) * 0.5;
       bookTextures.pageFore.sampler(u, v, tmpC);
-    } else if (faceRoll < 0.993) {
+    } else if (faceRoll < 0.986) {
       // Cạnh ruột giấy trên (+Y)
       lx = (u - 0.5) * (bookW - overhang) - overhang * 0.5;
-      ly = bookH * 0.5 - overhang - rng() * 0.10;
+      ly = bookH * 0.5 - overhang - rng() * 0.08;
       lz = (v - 0.5) * pageT;
-      nx = 0; ny = 0.72; nz = 0.68;
+      nx = 0; ny = 0.85; nz = (rng() - 0.5) * 0.5;
       bookTextures.pageTop.sampler(u, v, tmpC);
     } else {
       // Cạnh ruột giấy dưới (-Y)
       lx = (u - 0.5) * (bookW - overhang) - overhang * 0.5;
-      ly = -bookH * 0.5 + overhang + rng() * 0.10;
+      ly = -bookH * 0.5 + overhang + rng() * 0.08;
       lz = (0.5 - v) * pageT;
-      nx = 0; ny = -0.72; nz = 0.68;
+      nx = 0; ny = -0.85; nz = (rng() - 0.5) * 0.5;
       bookTextures.pageTop.sampler(u, v, tmpC);
     }
 
     const delay = book3DDissolveFieldJS(lx, ly, lz, bookW, bookH, bookT);
-    tmpV.set(lx, ly, lz).applyMatrix4(bookMatrixWorld);
-    tmpN.set(nx, ny, nz).applyMatrix3(normalMat).normalize();
 
-    // Nâng nhẹ sắc tối sâu trên bìa để hạt chấm tách nổi rực rỡ trên nền đêm
+    // Nâng nhẹ sắc tối sâu trên bìa để chấm sáng tách nổi rực rỡ trên nền đêm
     const lum = tmpC.r * 0.299 + tmpC.g * 0.587 + tmpC.b * 0.114;
     let cr = tmpC.r;
     let cg = tmpC.g;
@@ -1514,12 +1522,12 @@ export function buildFinaleParticleSystems({
     }
 
     bookSamples[i] = {
-      x: tmpV.x,
-      y: tmpV.y,
-      z: tmpV.z,
-      nx: tmpN.x,
-      ny: tmpN.y,
-      nz: tmpN.z,
+      x: lx,
+      y: ly,
+      z: lz,
+      nx,
+      ny,
+      nz,
       r: cr,
       g: cg,
       b: cb,
@@ -1528,45 +1536,89 @@ export function buildFinaleParticleSystems({
   }
   bookSamples.sort((a, b) => (a.dissolveDelay + a.x * 0.015) - (b.dissolveDelay + b.x * 0.015));
 
+  // Sinh Bánh Kem Sinh Nhật 3D hai tầng kèm 5 ngọn nến lung linh & Dãy Số "15 - 12 - 2009" Ngày->Tháng->Năm
+  const cakeSamples = sampleBirthdayCake3D(N, rng);
+  const dateSamples = sampleDatePointCloud(N, rng, dateText);
+
+  // Ghép nối mượt theo trục ngang X giữa Bánh Kem 3D & "15 - 12 - 2009"
+  const cakeOrder = new Array(N);
+  const dateOrder = new Array(N);
+  for (let i = 0; i < N; i++) {
+    cakeOrder[i] = { idx: i, key: cakeSamples[i].x + (rng() - 0.5) * 1.65 };
+    dateOrder[i] = { idx: i, key: dateSamples[i].x + (rng() - 0.5) * 1.45 };
+  }
+  cakeOrder.sort((a, b) => a.key - b.key);
+  dateOrder.sort((a, b) => a.key - b.key);
+
+  const pairedCake = new Array(N);
+  const pairedDate = new Array(N);
+  for (let i = 0; i < N; i++) {
+    pairedCake[i] = cakeSamples[cakeOrder[i].idx];
+    pairedDate[i] = dateSamples[dateOrder[i].idx];
+  }
+  for (let i = N - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tc = pairedCake[i]; pairedCake[i] = pairedCake[j]; pairedCake[j] = tc;
+    const td = pairedDate[i]; pairedDate[i] = pairedDate[j]; pairedDate[j] = td;
+  }
+
+  // Đóng gói gọn vào 11 Vertex Attributes (~2.2 MB VRAM cho 16k hạt 60fps, 1 draw call!)
   const positions = new Float32Array(N * 3);
   const normals = new Float32Array(N * 3);
+  const cakePositions = new Float32Array(N * 3);
+  const datePositions = new Float32Array(N * 3);
   const targetPositions = new Float32Array(N * 3);
   const bookColors = new Float32Array(N * 3);
+  const cakeColors = new Float32Array(N * 3);
   const targetColors = new Float32Array(N * 3);
-  const partIds = new Float32Array(N);
-  const dissolveDelays = new Float32Array(N);
-  const assembleDelays = new Float32Array(N);
   const seeds = new Float32Array(N * 3);
-  const sizes = new Float32Array(N);
+  const metaA = new Float32Array(N * 4); // x=partId, y=dissolveDelay, z=assembleDelay, w=size
+  const metaB = new Float32Array(N * 4); // x=cakeDelay, y=cakeLayer, z=dateDelay, w=dateEdgeGlow
 
   for (let i = 0; i < N; i++) {
     const src = bookSamples[i];
+    const ck = pairedCake[i];
+    const dat = pairedDate[i];
     const dst = targets[i];
     const i3 = i * 3;
+    const i4 = i * 4;
+
     positions[i3] = src.x; positions[i3 + 1] = src.y; positions[i3 + 2] = src.z;
     normals[i3] = src.nx; normals[i3 + 1] = src.ny; normals[i3 + 2] = src.nz;
+    cakePositions[i3] = ck.x; cakePositions[i3 + 1] = ck.y; cakePositions[i3 + 2] = ck.z;
+    datePositions[i3] = dat.x; datePositions[i3 + 1] = dat.y; datePositions[i3 + 2] = dat.z;
     targetPositions[i3] = dst.x; targetPositions[i3 + 1] = dst.y; targetPositions[i3 + 2] = dst.z;
+
     bookColors[i3] = src.r; bookColors[i3 + 1] = src.g; bookColors[i3 + 2] = src.b;
+    cakeColors[i3] = ck.r; cakeColors[i3 + 1] = ck.g; cakeColors[i3 + 2] = ck.b;
     targetColors[i3] = dst.r; targetColors[i3 + 1] = dst.g; targetColors[i3 + 2] = dst.b;
-    partIds[i] = dst.partId;
-    dissolveDelays[i] = src.dissolveDelay;
-    assembleDelays[i] = dst.assembleDelay;
+
     seeds[i3] = rng(); seeds[i3 + 1] = rng(); seeds[i3 + 2] = rng();
-    sizes[i] = dst.size;
+
+    metaA[i4] = dst.partId;
+    metaA[i4 + 1] = src.dissolveDelay;
+    metaA[i4 + 2] = dst.assembleDelay;
+    metaA[i4 + 3] = (dst.size + (ck.size || 1.0)) * 0.5;
+
+    metaB[i4] = ck.delay;
+    metaB[i4 + 1] = ck.layer;
+    metaB[i4 + 2] = dat.delay;
+    metaB[i4 + 3] = dat.edgeGlow;
   }
 
   const morphGeo = new THREE.BufferGeometry();
   morphGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   morphGeo.setAttribute("aNormal", new THREE.BufferAttribute(normals, 3));
+  morphGeo.setAttribute("aCakePos", new THREE.BufferAttribute(cakePositions, 3));
+  morphGeo.setAttribute("aDatePos", new THREE.BufferAttribute(datePositions, 3));
   morphGeo.setAttribute("aTargetPos", new THREE.BufferAttribute(targetPositions, 3));
   morphGeo.setAttribute("aBookColor", new THREE.BufferAttribute(bookColors, 3));
+  morphGeo.setAttribute("aCakeColor", new THREE.BufferAttribute(cakeColors, 3));
   morphGeo.setAttribute("aTargetColor", new THREE.BufferAttribute(targetColors, 3));
-  morphGeo.setAttribute("aPartId", new THREE.BufferAttribute(partIds, 1));
-  morphGeo.setAttribute("aDissolveDelay", new THREE.BufferAttribute(dissolveDelays, 1));
-  morphGeo.setAttribute("aAssembleDelay", new THREE.BufferAttribute(assembleDelays, 1));
   morphGeo.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 3));
-  morphGeo.setAttribute("aSize", new THREE.BufferAttribute(sizes, 1));
-  morphGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 14);
+  morphGeo.setAttribute("aMetaA", new THREE.BufferAttribute(metaA, 4));
+  morphGeo.setAttribute("aMetaB", new THREE.BufferAttribute(metaB, 4));
+  morphGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 16);
 
   /* --- Lớp hạt bụi sao nền siêu nhẹ (140–240 hạt) --- */
   const aPos = new Float32Array(ambientCount * 3);
@@ -1577,14 +1629,14 @@ export function buildFinaleParticleSystems({
   for (let i = 0; i < ambientCount; i++) {
     const i3 = i * 3;
     const ang = rng() * TAU;
-    const rad = randRange(rng, 2.2, 5.6);
+    const rad = randRange(rng, 2.4, 6.2);
     aPos[i3] = Math.cos(ang) * rad;
-    aPos[i3 + 1] = randRange(rng, -1.5, 3.0);
+    aPos[i3 + 1] = randRange(rng, -1.8, 3.2);
     aPos[i3 + 2] = Math.sin(ang) * rad * 0.78;
-    const isWarm = rng() < 0.74;
+    const isWarm = rng() < 0.70;
     aCol[i3] = isWarm ? 0.98 : 0.66;
     aCol[i3 + 1] = isWarm ? 0.85 : 0.89;
-    aCol[i3 + 2] = isWarm ? 0.58 : 0.94;
+    aCol[i3 + 2] = isWarm ? 0.58 : 0.96;
     aSeed[i3] = rng(); aSeed[i3 + 1] = rng(); aSeed[i3 + 2] = rng();
     aSize[i] = randRange(rng, 0.75, 1.55);
   }
@@ -1594,9 +1646,9 @@ export function buildFinaleParticleSystems({
   ambientGeo.setAttribute("aColor", new THREE.BufferAttribute(aCol, 3));
   ambientGeo.setAttribute("aSeed", new THREE.BufferAttribute(aSeed, 3));
   ambientGeo.setAttribute("aSize", new THREE.BufferAttribute(aSize, 1));
-  ambientGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 14);
+  ambientGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 16);
 
-  /* --- Lớp tia sáng dẫn đường & tia phụt chuẩn tọa độ lỗ chốt vai trái --- */
+  /* --- Lớp tia sáng dẫn đường, Mũi Tên Sao Băng Nhân Mã (aRole=3) & Tia Phụt Lỗ Khóa --- */
   const sPos = new Float32Array(sparkCount * 3);
   const sTarget = new Float32Array(sparkCount * 3);
   const sCol = new Float32Array(sparkCount * 3);
@@ -1605,7 +1657,6 @@ export function buildFinaleParticleSystems({
   const sSeed = new Float32Array(sparkCount * 3);
   const sSize = new Float32Array(sparkCount);
 
-  // Đọc trực tiếp tọa độ thế giới của khe mở giữa đầu móc hồng & cổng xanh
   const keyholeAnchor = new THREE.Vector3();
   if (padlock.gateGapAnchor) {
     padlock.gateGapAnchor.getWorldPosition(keyholeAnchor).applyMatrix4(rootInv);
@@ -1617,8 +1668,9 @@ export function buildFinaleParticleSystems({
     const i3 = i * 3;
     const ratio = i / sparkCount;
 
-    if (ratio < 0.45) {
-      const src = bookSamples[Math.floor(rng() * N)];
+    if (ratio < 0.34) {
+      // aRole = 0: Tia dẫn từ "15 - 12 - 2009" bay vào hội tụ chiếc rương
+      const src = dateSamples[Math.floor(rng() * N)];
       const dstPool = rng() < 0.55 ? lidPts : basePts;
       const dst = dstPool[Math.floor(rng() * dstPool.length)] || { x: 0, y: 0, z: 0 };
       sPos[i3] = src.x; sPos[i3 + 1] = src.y; sPos[i3 + 2] = src.z;
@@ -1628,9 +1680,10 @@ export function buildFinaleParticleSystems({
       sCol[i3 + 1] = teal ? 0.88 : 0.85;
       sCol[i3 + 2] = teal ? 0.98 : 0.54;
       sRole[i] = 0;
-      sDelay[i] = src.dissolveDelay;
+      sDelay[i] = src.delay;
       sSize[i] = randRange(rng, 0.85, 1.85);
-    } else if (ratio < 0.74) {
+    } else if (ratio < 0.56) {
+      // aRole = 1: Dải sáng hồng-vàng-lam quấn xoắn ốc tạo ổ khóa hồng
       const dstPool = rng() < 0.35 ? shacklePts : bodyPts;
       const dst = dstPool[Math.floor(rng() * dstPool.length)] || keyholeAnchor;
       sPos[i3] = dst.x; sPos[i3 + 1] = dst.y; sPos[i3 + 2] = dst.z;
@@ -1642,7 +1695,8 @@ export function buildFinaleParticleSystems({
       sRole[i] = 1;
       sDelay[i] = rng();
       sSize[i] = randRange(rng, 0.9, 1.9);
-    } else {
+    } else if (ratio < 0.80) {
+      // aRole = 2: Tia lửa phụt lỗ chốt khi bật khóa & tia sáng bay từ lòng rương khi mở nắp
       sPos[i3] = keyholeAnchor.x; sPos[i3 + 1] = keyholeAnchor.y; sPos[i3 + 2] = keyholeAnchor.z;
       sTarget[i3] = keyholeAnchor.x + randRange(rng, -0.04, 0.04);
       sTarget[i3 + 1] = keyholeAnchor.y + randRange(rng, -0.02, 0.04);
@@ -1654,6 +1708,24 @@ export function buildFinaleParticleSystems({
       sRole[i] = 2;
       sDelay[i] = rng();
       sSize[i] = randRange(rng, 0.95, 2.05);
+    } else {
+      // aRole = 3: Vệt Mũi Tên Sao Băng rực rỡ phóng từ cung Nhân Mã quét qua đánh thức "15 - 12 - 2009"!
+      const lag = Math.pow(rng(), 1.35);
+      sPos[i3] = -0.46; sPos[i3 + 1] = 1.06; sPos[i3 + 2] = 0.24;
+      sTarget[i3] = 3.55; sTarget[i3 + 1] = 0.14; sTarget[i3 + 2] = 0.32;
+      if (lag < 0.22) {
+        // Đầu sao băng trắng sáng tinh khiết
+        sCol[i3] = 1.0; sCol[i3 + 1] = 0.99; sCol[i3 + 2] = 0.94;
+      } else if (lag < 0.62) {
+        // Thân vệt sao băng vàng champagne lấp lánh
+        sCol[i3] = 1.0; sCol[i3 + 1] = 0.88; sCol[i3 + 2] = 0.56;
+      } else {
+        // Đuôi sao băng ánh lam băng hòa cùng màu trăng ♐
+        sCol[i3] = 0.64; sCol[i3 + 1] = 0.92; sCol[i3 + 2] = 1.0;
+      }
+      sRole[i] = 3;
+      sDelay[i] = lag;
+      sSize[i] = lag < 0.20 ? randRange(rng, 1.55, 2.55) : randRange(rng, 0.85, 1.85);
     }
 
     sSeed[i3] = rng(); sSeed[i3 + 1] = rng(); sSeed[i3 + 2] = rng();
@@ -1667,7 +1739,7 @@ export function buildFinaleParticleSystems({
   sparkGeo.setAttribute("aDelay", new THREE.BufferAttribute(sDelay, 1));
   sparkGeo.setAttribute("aSeed", new THREE.BufferAttribute(sSeed, 3));
   sparkGeo.setAttribute("aSize", new THREE.BufferAttribute(sSize, 1));
-  sparkGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 14);
+  sparkGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 16);
 
   return { morphGeo, sparkGeo, ambientGeo };
 }

@@ -984,7 +984,7 @@ window.GiaiSound = (() => {
       });
     },
 
-    // Tiếng rã hạt pha lê mượt như lụa khi Bìa Trước bắt đầu tan thành 13.500 chấm sáng
+    // Tiếng rã hạt pha lê mượt như lụa khi quyển sách xoay 4 vòng và tan dần thành 15.500 chấm sáng
     bookDissolveShimmer() {
       if (!enabled) return;
       duckBgm(0.64, 1200, 1150);
@@ -995,6 +995,63 @@ window.GiaiSound = (() => {
       });
       tone(146.83, 2.25, 0.22, "sine", 0.22);
       tone(220.0, 2.05, 0.16, "sine", 0.44);
+    },
+
+    // Tiếng gió xoay celesta Rê trưởng theo chuỗi 4 vòng xoay quyển sách vừa xoay vừa tan hạt
+    bookSpinDissolve(phaseIdx = 0) {
+      if (!enabled) return;
+      const isLate = phaseIdx >= 1;
+      duckBgm(isLate ? 0.64 : 0.72, 820, 980);
+      noiseBurst(1.35, isLate ? 460 : 310, isLate ? 1680 : 1180, 0.95, 0.22, 0);
+      const notes = isLate
+        ? [440.0, 587.33, 739.99, 880.0, 1174.66]
+        : [293.66, 369.99, 440.0, 587.33];
+      notes.forEach((f, i) => {
+        chimeTone(f, 1.55, isLate ? 0.18 : 0.15, 0.06 + i * 0.16);
+      });
+    },
+
+    // Hợp âm tinh vân huyền ảo khi 15.5k hạt ánh sáng kết tụ thành Cung Nhân Mã 3D & vầng trăng ♐
+    sagittariusForm() {
+      if (!enabled) return;
+      duckBgm(0.62, 1100, 1250);
+      tone(146.83, 2.85, 0.22, "sine", 0.02, 0.24);
+      tone(220.0, 2.60, 0.16, "sine", 0.10, 0.24);
+      noiseBurst(1.15, 520, 1850, 1.05, 0.20, 0.06);
+      [293.66, 440.0, 587.33, 739.99, 880.0, 1318.51].forEach((f, i) => {
+        chimeTone(f, 2.10, 0.18, 0.08 + i * 0.14);
+      });
+    },
+
+    // Tiếng bật dây cung & vệt mũi tên sao băng phóng vút ngang khung hình mở sang "15 - 12 - 2009"
+    starArrowRelease() {
+      if (!enabled) return;
+      duckBgm(0.58, 620, 960);
+      noiseBurst(0.14, 1650, 4200, 2.4, 0.34, 0);
+      tone(293.66, 0.18, 0.24, "triangle", 0, 0.004);
+      noiseBurst(0.88, 920, 3100, 1.15, 0.24, 0.04);
+      [739.99, 880.0, 1174.66, 1479.98, 1760.0].forEach((f, i) => {
+        chimeTone(f, 1.35, 0.20, 0.02 + i * 0.075);
+      });
+    },
+
+    // Tiếng chuông hộp nhạc Rê trưởng khẽ vang theo từng chữ số Ngày -> Tháng -> Năm (1, 5, 1, 2, 2, 0, 0, 9)
+    dateDigitChime(idx = 0) {
+      if (!enabled) return;
+      const notes = [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66, 1318.51, 1479.98];
+      const f = notes[Math.abs(idx) % notes.length];
+      chimeTone(f, 0.95, 0.17, 0);
+      tone(f * 0.5, 0.55, 0.08, "sine", 0.015, 0.008);
+    },
+
+    // Hợp âm hộp nhạc Rê trưởng 9 ấm áp khi dãy số "15 - 12 - 2009" bừng sáng trọn vẹn từ các hạt ánh sáng
+    dateRevealChord() {
+      if (!enabled) return;
+      duckBgm(0.60, 1150, 1350);
+      tone(146.83, 2.65, 0.22, "sine", 0.02, 0.18);
+      [440.0, 587.33, 659.25, 739.99, 880.0, 1174.66, 1318.51].forEach((f, i) => {
+        chimeTone(f, 2.25, 0.21, 0.05 + i * 0.105);
+      });
     },
 
     // Tiếng phiếu giải mã giấy ngà trượt xuất hiện
